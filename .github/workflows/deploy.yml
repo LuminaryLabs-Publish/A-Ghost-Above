@@ -1,0 +1,61 @@
+name: Deploy A Ghost Above
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: game
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: LuminaryLabs-Dev/NexusEngine
+          ref: 317959956c44065da243bb022868303543f96635
+          path: NexusEngine
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: LuminaryLabs-Dev/NexusFactory-Kits
+          ref: e07f5aca68e234b70889d978505c0098e14a207a
+          path: NexusFactory-Kits
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test and build First Light
+        working-directory: game
+        run: |
+          cp integration/continuum.js ../NexusFactory-Kits/src/continuum.js
+          npm ci
+          npm test
+          npm run build
+          test -s index.html
+          mkdir ../site
+          cp index.html THREE-LICENSE.txt ../site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
