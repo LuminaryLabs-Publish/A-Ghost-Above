@@ -34,7 +34,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Test and build First Light
+      - name: Test and build Planetfall
         working-directory: game
         run: |
           cp integration/continuum.js ../NexusFactory-Kits/src/continuum.js
@@ -44,6 +44,13 @@ jobs:
           test -s index.html
           mkdir ../site
           cp index.html THREE-LICENSE.txt ../site/
+      - name: Fly, land, explore, reload and return
+        working-directory: game
+        timeout-minutes: 12
+        run: |
+          python3 -m venv ../pilot
+          ../pilot/bin/pip install playwright==1.51.0
+          BROWSER_PATH="$(command -v google-chrome)" ../pilot/bin/python -u tests/journey.py index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

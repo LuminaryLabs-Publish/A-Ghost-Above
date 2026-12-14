@@ -1,4 +1,215 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>A Ghost Above • First Light</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#030510;color:#f7f7fa;font:14px system-ui;overflow:hidden}canvas{position:absolute;inset:0;z-index:0;touch-action:none}header,footer,aside,#aim{position:fixed;z-index:2}header,aside{background:#050917a8;padding:10px 15px;border-radius:10px}header{top:4%;left:4%;font:600 13px monospace;letter-spacing:.25em}em,small{color:#f2c683;font:12px monospace;letter-spacing:.14em}aside{top:4%;right:4%;text-align:right;line-height:1.6}footer{bottom:0;left:0;right:0;padding:8vh 4vw 4vh;background:linear-gradient(transparent,#030510ef);pointer-events:none}footer>*{pointer-events:auto;width:fit-content}h1{font:normal clamp(26px,4vw,62px) Georgia;margin:7px 0}p{color:#e9edf9;text-shadow:0 1px 4px black}button,input{background:#10192cdb;color:white;border:1px solid #7782987a;border-radius:22px;padding:11px 17px;margin:3px;font:inherit;cursor:pointer}input{width:108px}button:first-child,button:hover{background:#ffe0a6;color:#241b18}#aim{left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none} @media(max-width:700px){body{font-size:12px}aside{top:9%}button,input{padding:8px}footer{padding-bottom:2%}}
-</style><body><header>A GHOST ABOVE<br><em>FIRST LIGHT</em></header><aside id=info></aside><div id=aim></div><footer><small id=tag></small><h1 id=title>Charting stars…</h1><p id=help></p><div id=actions></div></footer><script>/*GAME*/</script></body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>A Ghost Above · Planetfall</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: #040916;
+        color: #fff;
+        font: 14px system-ui;
+        user-select: none;
+      }
+      canvas {
+        display: block;
+        touch-action: none;
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+      }
+      header,
+      aside,
+      footer,
+      #mark,
+      #note,
+      #cross,
+      #nav {
+        position: fixed;
+        z-index: 2;
+        pointer-events: none;
+        text-shadow: 0 2px 4px #09131f;
+      }
+      header {
+        top: 0;
+        padding: 26px 4%;
+        width: 100%;
+        background: linear-gradient(#051124c9, transparent);
+      }
+      strong,
+      small {
+        font: 600 12px monospace;
+        letter-spacing: 0.18em;
+      }
+      small {
+        color: #ffda96;
+      }
+      h1 {
+        font: normal clamp(26px, 4vw, 46px) Georgia;
+        margin: 6px 0;
+      }
+      aside {
+        right: 3%;
+        top: 23px;
+        text-align: right;
+        line-height: 1.7;
+        font: 13px/1.75 monospace;
+        background: #051120a8;
+        padding: 9px 15px;
+        border-radius: 12px;
+      }
+      footer {
+        bottom: 0;
+        left: 0;
+        right: 0;
+        padding: 70px 4% 3vh;
+        background: linear-gradient(transparent, #040b18ed);
+        line-height: 1.5;
+      }
+      #tip {
+        margin: 8px 0;
+        max-width: 720px;
+      }
+      button,
+      input {
+        pointer-events: auto;
+        font: 600 13px system-ui;
+        border-radius: 9px;
+        color: #fff;
+        border: 1px solid #a3c5da78;
+        background: #0a1a29ed;
+        padding: 11px 14px;
+        margin: 3px 4px 2px 0;
+        cursor: pointer;
+        touch-action: none;
+      }
+      button:hover,
+      button:focus-visible {
+        border-color: #ffdc95;
+      }
+      #actions button:first-child {
+        background: #ffda94;
+        color: #151826;
+      }
+      button:active {
+        background: #236875;
+      }
+      input {
+        width: 106px;
+        user-select: auto;
+      }
+      #nav {
+        top: 37%;
+        right: 2%;
+        display: grid;
+        gap: 4px;
+      }
+      #mark {
+        color: #ffdf95;
+        text-align: center;
+        transform: translate(-50%, -100%);
+        font: 600 13px monospace;
+      }
+      #cross {
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+      }
+      #note {
+        top: 24%;
+        left: 50%;
+        transform: translateX(-50%);
+        background: #0a1628e6;
+        border-radius: 8px;
+        padding: 10px 15px;
+        text-align: center;
+      }
+      #note:empty {
+        display: none;
+      }
+      dialog {
+        background: #102034;
+        color: white;
+        max-width: min(530px, 94vw);
+        border: 1px solid #7497b7;
+        border-radius: 16px;
+        max-height: 75vh;
+      }
+      dialog::backdrop {
+        background: #00102099;
+      }
+      dialog p {
+        line-height: 1.6;
+      }
+      @media (max-width: 720px), (max-height: 540px) {
+        body {
+          font-size: 12px;
+        }
+        header {
+          padding: 13px;
+        }
+        aside {
+          top: 9px;
+          padding: 5px 8px;
+          font-size: 10px;
+        }
+        strong,
+        small {
+          font-size: 10px;
+        }
+        h1 {
+          font-size: 21px;
+        }
+        button,
+        input {
+          padding: 8px;
+          font-size: 12px;
+        }
+        footer {
+          padding: 20px 10px 10px;
+        }
+        #tip {
+          margin: 4px 0;
+        }
+        #nav {
+          top: 32%;
+        }
+        #note {
+          top: 22%;
+          width: max-content;
+          max-width: 90vw;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong>A GHOST ABOVE</strong>
+      <h1 id="title">Planetfall</h1>
+      <small id="phase">LOADING</small>
+    </header>
+    <aside id="stats"></aside>
+    <div id="note" role="status"></div>
+    <div id="cross"></div>
+    <div id="mark"></div>
+    <div id="nav"></div>
+    <footer>
+      <small id="objective"></small>
+      <div id="tip">Preparing the expedition…</div>
+      <div id="actions"></div>
+    </footer>
+    <dialog id="book">
+      <h2>Field journal</h2>
+      <div id="entries"></div>
+      <button id="close">Resume</button>
+    </dialog>
+    <script>
+      /*GAME*/
+    </script>
+  </body>
+</html>

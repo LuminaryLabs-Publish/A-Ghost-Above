@@ -1,100 +1,63 @@
 import * as T from "three";
-import {
-  catalog,
-  resolve,
-  expedition,
-  sample,
-  history,
-} from "kits/continuum.js";
+import { catalog, resolve, expedition, history } from "kits/continuum.js";
 import { createSeededRandom } from "kits/foundation/random.js";
-import { grove, tick as advance, treeArtifact } from "kits/ecology.js";
-import { terrain } from "kits/solar.js";
-import { assemble, designs } from "kits/atlas.js";
 import { createFactoryService } from "engine/core-domains/factory/services.js";
 import { initial, restore, interact } from "./state.js";
-const $ = (id) => document.getElementById(id),
-  V = (...v) => new T.Vector3(...v),
-  C = (h, s, l) => new T.Color().setHSL(h / 360, s, l);
+import {
+  V,
+  advance,
+  point,
+  savePoint,
+  globe,
+  rand,
+  clamp,
+  noise,
+} from "./geo.js";
+import { landscape, dispose } from "./landscape.js";
+import { solid, ship, station } from "./models.js";
+const $ = (id) => document.getElementById(id);
+window.addEventListener("error", (e) => {
+  $("note").textContent = "Flight interrupted. Reload to resume. " + e.message;
+});
 let s = initial(),
-  storage = "Auto-save";
+  storage = true;
+const key = "ghost/planetfall/2";
 try {
-  const json = localStorage.getItem(s.schema);
+  const json = localStorage.getItem(key) || localStorage.getItem(s.schema);
   if (json) s = restore(json);
 } catch {
-  storage = "Session only";
+  storage = false;
 }
+s.elapsed = Number.isFinite(s.elapsed) && s.elapsed >= 0 ? s.elapsed : 0;
 const c = catalog(s.seed),
-  engine = createFactoryService(expedition(c)),
-  renderer = new T.WebGLRenderer({ antialias: true }),
-  canvas = renderer.domElement,
-  cam = new T.PerspectiveCamera(54, 1, 0.01, 5000),
-  scene = new T.Scene();
+  engine = createFactoryService(expedition(c));
+const renderer = new T.WebGLRenderer({
+  antialias: true,
+  logarithmicDepthBuffer: true,
+});
+const canvas = renderer.domElement,
+  scene = new T.Scene(),
+  cam = new T.PerspectiveCamera(62, 1, 0.08, 130000);
 document.body.append(canvas);
-renderer.setPixelRatio(Math.min(1.4, devicePixelRatio));
+const gl = renderer.getContext(),
+  ext = gl.getExtension("WEBGL_debug_renderer_info"),
+  lite = /swiftshader|software|llvmpipe/i.test(
+    ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "",
+  );
 function resize() {
+  renderer.setPixelRatio(Math.min(lite ? 0.69 : 1.5, devicePixelRatio));
   renderer.setSize(innerWidth, innerHeight);
   cam.aspect = innerWidth / innerHeight;
   cam.updateProjectionMatrix();
 }
-onresize = resize;
+window.onresize = resize;
 resize();
-const stars = new T.BufferGeometry();
-stars.setAttribute(
-  "position",
-  new T.BufferAttribute(new Float32Array(c.xyz.length), 3),
-);
-const background = new T.Points(
-  stars,
-  new T.PointsMaterial({
-    size: 1.3,
-    color: 0x8696b9,
-    sizeAttenuation: false,
-    transparent: true,
-    opacity: 0.65,
-  }),
-);
-background.frustumCulled = false;
-scene.add(background);
-function backdrop() {
-  const p = locationOf(w.id),
-    v = V(),
-    a = stars.attributes.position;
-  for (let i = 0; i < a.count; i++) {
-    v.fromArray(c.xyz, i * 3)
-      .sub(p)
-      .normalize()
-      .multiplyScalar(1900);
-    if (i === w.id) v.set(0, 0, 2000);
-    a.setXYZ(i, v.x, v.y, v.z);
-  }
-  a.needsUpdate = true;
-}
-const sky = new T.Color(0x030511),
-  sun = new T.DirectionalLight(0xffe2bd, 2.4);
-sun.position.set(-45, 28, 22);
-scene.add(sun, new T.HemisphereLight(0xc3e6ff, 0x755345, 1.2));
+const sun = new T.DirectionalLight(0xffe5bf, 2.35),
+  ambient = new T.HemisphereLight(0xe1f6ff, 0xb49780, 1.48);
 const map = new T.Group(),
-  body = new T.Group(),
-  land = new T.Group();
-scene.add(map, body, land);
-function clear(g) {
-  g.traverse((o) => {
-    o.geometry?.dispose();
-    o.material?.dispose();
-    if (o.isInstancedMesh) o.dispose();
-  });
-  g.clear();
-}
-function mesh(parent, g, color, lit = true) {
-  const o = new T.Mesh(
-    g,
-    lit
-      ? new T.MeshStandardMaterial({ color, roughness: 0.84 })
-      : new T.MeshBasicMaterial({ color }),
-  );
-  parent.add(o);
-  return o;
-}
+  planet = new T.Group(),
+  skiff = ship();
+scene.add(sun, ambient, map, planet, skiff);
 const arr = (g, k, v, n = 3) => g.setAttribute(k, new T.BufferAttribute(v, n));
 function galaxy() {
   const g = new T.BufferGeometry(),
@@ -129,291 +92,151 @@ function galaxy() {
     ),
   );
 }
+
 galaxy();
-const halo = mesh(map, new T.RingGeometry(0.85, 1.04, 48), 0xffda88, false);
+const halo = solid(
+  map,
+  new T.RingGeometry(0.85, 1, 48),
+  0xffce75,
+  0,
+  0,
+  0,
+  false,
+);
 halo.material.depthTest = false;
-halo.renderOrder = 4;
 halo.material.transparent = true;
-let w,
-  t,
+halo.renderOrder = 4;
+const coords = (i) => V().fromArray(c.xyz, 3 * i);
+const stars = new T.BufferGeometry(),
+  positions = new Float32Array(c.xyz.length);
+arr(stars, "position", positions);
+const sky = new T.Points(
+  stars,
+  new T.PointsMaterial({
+    color: 0xc5e5ff,
+    size: 1.32,
+    sizeAttenuation: false,
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+  }),
+);
+sky.frustumCulled = false;
+sky.renderOrder = -2;
+scene.add(sky);
+const moon = solid(scene, new T.IcosahedronGeometry(1340, 3), 0xb4c6d8);
+const skyLight = solid(
+  scene,
+  new T.SphereGeometry(870, 32, 24),
+  0xfff1c2,
+  0,
+  0,
+  0,
+  false,
+);
+skyLight.material.fog = false;
+moon.material.fog = false;
+const keys = new Set(),
+  fog = new T.FogExp2(),
+  space = new T.Color(0x020613);
+let lastAge = 0,
+  w,
+  world,
+  terrain,
+  outpost,
   cloud,
-  mode = "chart",
-  angle = 0,
-  pitch = 0.83,
-  zoom = 1,
+  air,
+  water,
+  signal,
+  sitePos;
+let status = "flight",
+  n = V(0, 1, 0),
+  f = V(0, 0, -1),
+  park = null,
+  alt = 17000,
+  look = 0,
+  velocity = 0,
+  bounce = 0,
+  auto = "",
+  messageTime = 0,
+  elapsedSave = 0,
+  paused = false,
+  opening = false,
+  moveSpeed = 0;
+let chart = false,
   target = s.id,
-  px = 0,
-  pz = 0,
-  alt = 0,
-  quest = 12,
-  start = 0,
-  from = V(),
-  motion = "",
-  keys = new Set(),
-  drag,
-  icons = [],
-  fleet = [],
-  marker;
-const locationOf = (i) => V().fromArray(c.xyz, i * 3),
-  log = () => s.logs[w?.key],
-  dist = () => Math.hypot(px, pz + quest);
+  rotation = 0,
+  incline = 0.89,
+  zoom = 1,
+  route = null,
+  drag = null;
+const dist = (a, b) => Math.acos(clamp(a.dot(b), -1, 1)) * world.R;
+const record = () => s.logs[w.key],
+  done = () => record()?.stage === 2;
+const meters = (x) =>
+  x > 1000 ? (x / 1000).toFixed(1) + " km" : Math.round(x) + " m";
+function note(str, ms = 3600) {
+  $("note").textContent = str;
+  messageTime = performance.now() + ms;
+}
 function save() {
-  if (storage === "Auto-save")
-    try {
-      localStorage.setItem(s.schema, JSON.stringify(s));
-    } catch {
-      storage = "Session only";
-    }
-}
-function action(label, cb) {
-  const b = document.createElement("button");
-  b.textContent = label;
-  b.onclick = cb;
-  $("actions").append(b);
-}
-function hud() {
-  const a = mode === "chart",
-    o = mode === "orbit",
-    l = mode === "ground",
-    p = a ? resolve(c, target, s.reality) : w,
-    stage = log()?.stage || 0;
-  $("actions").replaceChildren();
-  $("tag").textContent = a
-    ? "01   /   PERSEUS SURVEY    +    100,000 SYSTEMS"
-    : o
-      ? "02   /   LOW ORBIT"
-      : l
-        ? "03   /   FIELD SURVEY"
-        : "IN TRANSIT";
-  $("title").textContent = p.name;
-  $("info").innerHTML =
-    "<em>REALITY " +
-    "ABC"[s.reality] +
-    "  /  YEAR " +
-    s.year +
-    "</em><br>" +
-    p.gravity.toFixed(2) +
-    " g　" +
-    p.temperature +
-    " K　" +
-    p.pressure.toFixed(2) +
-    " bar<br>" +
-    Object.values(s.logs).filter((v) => v.stage === 2).length +
-    " surveyed · " +
-    storage +
-    (!a
-      ? "<br>" +
-        Math.round(w.herd) +
-        " grazers · " +
-        Math.round(w.food) +
-        " forage"
-      : "") +
-    (s.cargo
-      ? "<br>Seed aboard · S" +
-        (Number(s.cargo.split("/S")[1].split("/")[0]) + 1)
-      : "");
-  $("aim").textContent = l ? "＋" : "";
-  $("help").textContent = a
-    ? "Select a star or enter its number · Drag to rotate · Scroll to zoom"
-    : o
-      ? p.mass.toFixed(2) +
-        " solar masses · " +
-        p.au.toFixed(2) +
-        " AU · " +
-        p.period.toFixed(0) +
-        " day orbit · Drag to inspect"
-      : l
-        ? ""
-        : "Approach in progress";
-  if (a) {
-    action("Fly to system", () => travel(target, s.reality));
-    action("Next star", () => {
-      target = (target + 1) % 100000;
-      hud();
-    });
-    const input = document.createElement("input");
-    input.type = "number";
-    input.min = 1;
-    input.max = 100000;
-    input.value = target + 1;
-    input.ariaLabel = "System number";
-    $("actions").append(input);
-    const go = () => {
-      const i = input.valueAsNumber;
-      if (Number.isInteger(i) && i >= 1 && i <= 100000) {
-        target = i - 1;
-        hud();
-      } else input.reportValidity();
-    };
-    input.required = true;
-    input.onkeydown = (e) => {
-      if (e.key === "Enter") go();
-    };
-    action("Locate", go);
-  } else if (o) {
-    action("Descend", () => {
-      mode = "descent";
-      start = performance.now();
-      angle = 0;
-      pitch = 0;
-      hud();
-    });
-    action("Pilot", () => {
-      mode = "flight";
-      px = 0;
-      pz = 65;
-      pitch = -0.42;
-      angle = 0;
-      alt = 44;
-      hud();
-    });
-    action("Star chart", () => {
-      mode = "chart";
-      pitch = 0.83;
-      angle = 0;
-      hud();
-    });
-    action("Shift to " + "BCA"[s.reality], () =>
-      travel(s.id, (s.reality + 1) % 3),
-    );
-    action("Journal", journal);
-  } else if (mode === "flight") {
-    $("tag").textContent = "03   /   SURVEY SKIFF";
-    action("Land here", () => {
-      mode = "ground";
-      alt = 0;
-      pitch = 0;
-      motion = "";
-      hud();
-    });
-    action("Return to orbit", () => {
-      mode = "orbit";
-      pitch = angle = 0;
-      motion = "";
-      hud();
-    });
-    action("Face signal", () => {
-      angle = Math.atan2(-px, pz + quest);
-      pitch = -Math.atan2(alt, dist());
-    });
-    action("Hold forward", () => {});
-    const b = $("actions").lastChild;
-    b.onpointerdown = (e) => {
-      b.setPointerCapture(e.pointerId);
-      motion = "forward";
-    };
-    b.onlostpointercapture = () => (motion = "");
-  } else if (l) {
-    if (
-      stage < 2 ||
-      (s.cargo && s.cargo !== w.key && !log().origin && w.suitability > 0.1)
-    )
-      action(
-        stage === 0
-          ? "Scan [E]"
-          : stage === 1
-            ? w.suitability
-              ? "Restore grove"
-              : "Place relay"
-            : "Plant carried seed",
-        use,
-      );
-    action("Face signal", () => {
-      angle = Math.atan2(-px, pz + quest);
-      pitch = 0;
-    });
-    action("Lift off", () => {
-      mode = "orbit";
-      angle = pitch = 0;
-      hud();
-    });
-    action("Journal", journal);
-    action("Hold forward", () => {});
-    const b = $("actions").lastChild;
-    b.onpointerdown = (e) => {
-      b.setPointerCapture(e.pointerId);
-      motion = "forward";
-    };
-    b.onlostpointercapture = () => (motion = "");
+  if (!storage || !world || opening) return;
+  s.flight = {
+    status,
+    loc: savePoint(n, f),
+    park: park ? savePoint(park.n, park.f) : null,
+    alt,
+    look,
+    body: w.key,
+  };
+  try {
+    localStorage.setItem(key, JSON.stringify(s));
+  } catch {
+    storage = false;
+    note("Storage unavailable · progress is temporary");
   }
 }
-function journal() {
-  const d = document.createElement("dialog");
-  d.style =
-    "background:#101829;color:white;border:1px solid #697885;border-radius:18px;max-height:60vh";
-  const b = document.createElement("button");
-  b.textContent = "Close";
-  b.onclick = () => d.close();
-  d.append(b);
-  for (const [k, v] of Object.entries(s.logs).reverse()) {
-    const p = document.createElement("p");
-    p.textContent =
-      k +
-      " · " +
-      (v.stage === 2 ? "Surveyed" : "Scanned") +
-      " · Year " +
-      v.year +
-      (v.origin ? " · Imported " + v.origin : "");
-    d.append(p);
+window.addEventListener("pagehide", save);
+function traffic() {
+  if (outpost) {
+    planet.remove(outpost.village);
+    dispose(outpost.village);
   }
-  if (!Object.keys(s.logs).length)
-    d.append(" Land and approach a signal to begin.");
-  document.body.append(d);
-  d.onclose = () => d.remove();
-  d.showModal();
+  lastAge = Math.floor(s.elapsed / 45);
+  outpost = station(planet, w, world, s);
 }
-function use() {
-  if (mode === "ground" && interact(s, w, dist())) {
-    motion = "";
-    save();
-    surface();
-    hud();
-  }
-}
-const height = (x, z) => Math.max(0, sample(t, x / 4000, z / 4000)) * 160;
-function planet() {
-  clear(body);
-  t = terrain(w.address, 512, 256);
-  const g = new T.BufferGeometry(),
-    col = [];
-  arr(g, "position", t.xyz);
-  g.setIndex(new T.BufferAttribute(t.index, 1));
-  g.computeVertexNormals();
-  for (let i = 0; i < t.elevation.length; i++) {
-    const h = t.elevation[i],
-      polar = Math.abs(t.xyz[3 * i + 1] / 25);
-    const tone =
-      h < 0
-        ? C(207 + 15 * w.reality, 0.76, 0.16 + 0.27 * Math.exp(h * 5))
-        : polar + h * 0.21 >
-            Math.max(0.48, 0.84 + (w.temperature - 273) * 0.004)
-          ? C(202, 0.28, 0.89)
-          : h < 0.12
-            ? C(40, 0.43, 0.61)
-            : C(w.suitability ? 95 + w.hue * 0.22 : 27, 0.32, 0.27 + 0.13 * h);
-    col.push(tone.r, tone.g, tone.b);
-  }
-  arr(g, "color", new Float32Array(col));
-  const globe = mesh(body, g, 0xffffff);
-  globe.material.vertexColors = true;
-  cloud = mesh(body, new T.SphereGeometry(27.3, 112, 64), 0xffffff, false);
+async function enter(id, r, first = false) {
+  opening = true;
+  const production = await engine.produce("expedition", { id, reality: r });
+  s.year = Math.min(4096, Math.max(s.year, Math.floor(s.elapsed / 45)));
+  w = history(production.outputs.world, s.year);
+  s.id = target = id;
+  s.reality = r;
+  world = globe(w);
+  const { R } = world;
+  if (terrain) terrain.close();
+  dispose(planet);
+  outpost = null;
+  terrain = landscape(planet, world, w);
+  water = solid(planet, new T.SphereGeometry(R, 256, 160), 0x11668a);
+  water.material.roughness = 0.32;
   const data = document.createElement("canvas");
   data.width = 512;
   data.height = 256;
   const ctx = data.getContext("2d"),
-    rand = createSeededRandom(w.key);
-  ctx.fillStyle = "rgba(255,255,255,.14)";
-  for (let i = 0; i < 160 * w.water + 40; i++) {
-    const x = rand() * 512,
-      y = rand() * 256;
-    for (let k = 0; k < 130; k++) {
-      const dx = (rand() + rand() - 1) * 35;
+    random = createSeededRandom(w.key);
+  ctx.fillStyle = "rgba(255,255,255,.16)";
+  for (let i = 0; i < 50 + 115 * w.water; i++) {
+    const x = random() * 512,
+      y = random() * 256;
+    for (let j = 0; j < 104; j++) {
+      const dx = (random() + random() - 1) * 28;
       ctx.beginPath();
       ctx.ellipse(
         (x + dx + 512) % 512,
-        y + Math.sin(dx * 0.09 + x) * 4 + (rand() + rand() - 1) * 7,
-        rand() * 5,
-        rand() * 1.9,
+        y + Math.sin(dx * 0.12 + x) * 3 + (random() + random() - 1) * 7,
+        random() * 6,
+        random() * 1.5,
         0,
         0,
         7,
@@ -421,299 +244,670 @@ function planet() {
       ctx.fill();
     }
   }
-  cloud.material.map = new T.CanvasTexture(data);
-  cloud.material.transparent = true;
-  cloud.material.depthWrite = false;
-  const air = mesh(body, new T.SphereGeometry(27.6, 96, 48), 0, false);
+  cloud = solid(planet, new T.SphereGeometry(R + 615, 96, 60), 0xffffff);
+  Object.assign(cloud.material, {
+    map: new T.CanvasTexture(data),
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+    opacity: 0.8,
+  });
+  air = solid(
+    planet,
+    new T.SphereGeometry(R + 500, 80, 48),
+    0x539ae4,
+    0,
+    0,
+    0,
+    false,
+  );
   air.material.dispose();
   air.material = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     blending: T.AdditiveBlending,
+    uniforms: { opacity: { value: 1 } },
     vertexShader:
       "varying float a;void main(){vec4 v=modelViewMatrix*vec4(position,1.);a=pow(1.-abs(dot(normalize(-v.xyz),normalMatrix*normal)),3.);gl_Position=projectionMatrix*v;}",
     fragmentShader:
-      "varying float a;void main(){gl_FragColor=vec4(.24,.62,1.,a*.78);}",
+      "varying float a;uniform float opacity;void main(){gl_FragColor=vec4(.18,.52,1.,opacity*a);}",
   });
-}
-const shapes = {
-  box: () => new T.BoxGeometry(),
-  cone: () => new T.ConeGeometry(1, 1, 7),
-  stem: () => new T.CylinderGeometry(0.75, 1, 1, 6),
-  leaf: () => new T.IcosahedronGeometry(1, 0),
-  gem: () => new T.OctahedronGeometry(),
-  cap: () => new T.SphereGeometry(1, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2),
-  ring: () => new T.TorusGeometry(1, 0.13, 6, 24),
-};
-function surface() {
-  clear(land);
-  fleet = [];
-  const g = new T.PlaneGeometry(900, 900, 300, 300);
-  g.rotateX(-Math.PI / 2);
-  const a = g.attributes.position,
-    colors = [];
-  for (let i = 0; i < a.count; i++) {
-    const x = a.getX(i),
-      z = a.getZ(i),
-      h = height(x, z);
-    a.setY(i, h);
-    const v = C(
-      w.suitability ? 87 + w.hue * 0.24 : 25,
-      0.3,
-      0.25 + 0.001 * h + 0.035 * Math.sin(x * 7 + z),
-    );
-    colors.push(v.r, v.g, v.b);
-  }
-  arr(g, "color", new Float32Array(colors));
-  g.computeVertexNormals();
-  mesh(land, g, 0xffffff).material.vertexColors = true;
-  const rand = createSeededRandom(w.key),
-    n = Math.floor(w.suitability * 4500);
-  const trunk = new T.InstancedMesh(
-      shapes.stem(),
-      new T.MeshStandardMaterial({ color: 0x47362b }),
-      n,
-    ),
-    pine = new T.InstancedMesh(
-      shapes.cone(),
-      new T.MeshStandardMaterial({ flatShading: true }),
-      n,
-    );
-  land.add(trunk, pine);
-  const tmp = new T.Object3D();
-  let k = 0;
-  for (let i = 0; i < n; i++) {
-    const x = (rand() - 0.5) * 410,
-      z = (rand() - 0.5) * 410;
-    if (Math.abs(x) < 5 && Math.abs(z) < 30) continue;
-    const h = height(x, z),
-      r = (2 + rand() * 8) / Math.sqrt(w.gravity);
-    tmp.position.set(x, h + r * 0.12, z);
-    tmp.scale.set(0.04 * r, 0.9 * r, 0.04 * r);
-    tmp.updateMatrix();
-    trunk.setMatrixAt(k, tmp.matrix);
-    tmp.position.y = h + 0.63 * r;
-    const width = 0.16 + r * 0.012;
-    tmp.scale.set(width * r, 0.84 * r, width * r);
-    tmp.updateMatrix();
-    pine.setMatrixAt(k, tmp.matrix);
-    pine.setColorAt(
-      k++,
-      C(100 + w.hue * 0.21 + rand() * 31, 0.42, 0.14 + rand() * 0.19),
-    );
-  }
-  pine.count = trunk.count = k;
-  function object(id, x, z, size) {
-    const group = new T.Group();
-    land.add(group);
-    group.position.set(x, height(x, z), z);
-    group.scale.setScalar(size);
-    for (const p of assemble(id)) {
-      const m = mesh(
-        group,
-        shapes[p.type](),
-        C(designs[id].hue + p.tint, 0.59, 0.51),
-      );
-      m.position.set(p.x, p.y, p.z);
-      m.scale.set(p.a, p.b, p.c);
-      m.rotation.set(p.lean, p.yaw, 0, "YXZ");
+  const here = coords(id);
+  for (let i = 0; i < 100000; i++)
+    coords(i)
+      .sub(here)
+      .normalize()
+      .multiplyScalar(76000)
+      .toArray(positions, i * 3);
+  stars.attributes.position.needsUpdate = true;
+  signal = world.site(0, -21);
+  sitePos = world.site(0, -40);
+  traffic();
+  status = "flight";
+  n = V(0, 1, 0);
+  f = V(0, 0, -1);
+  park = null;
+  alt = 2.12 * R;
+  look = velocity = bounce = 0;
+  auto = "";
+  if (first && s.flight) {
+    try {
+      const v = s.flight,
+        p = point(v.loc),
+        q = v.park && point(v.park);
+      if (
+        v.body !== w.key ||
+        !["flight", "parked", "foot"].includes(v.status) ||
+        (v.status !== "flight" && !q) ||
+        !Number.isFinite(v.alt) ||
+        v.alt < 0 ||
+        v.alt > 40000 ||
+        !Number.isFinite(v.look)
+      )
+        throw Error();
+      n = p.n;
+      f = p.f;
+      status = v.status;
+      park = q;
+      alt = v.alt;
+      look = v.look;
+    } catch {
+      note("Saved coordinates invalid · returned to orbit");
     }
-    return group;
   }
-  const done = log()?.stage === 2;
-  if (w.suitability) {
-    const groveState = advance(grove(w.key, 7), {
-      steps: 18 + (s.year % 30),
-      water: Math.min(1, w.water + (done ? 0.22 : 0)),
-      wind: 0.2,
-      light: 0.86,
+  terrain.update(n, alt, true);
+  opening = false;
+  save();
+  hud();
+}
+function basis(up, dir) {
+  return new T.Matrix4().makeBasis(
+    V().crossVectors(dir, up).normalize(),
+    up,
+    dir.clone().negate(),
+  );
+}
+function face(p) {
+  const dir = p.clone().projectOnPlane(n);
+  if (dir.lengthSq() > 1e-12) f.copy(dir.normalize());
+  look = 0;
+}
+function blocked(v, pad, h) {
+  return terrain.blocked(v, pad, h) || (h < 8 && outpost.blocked(v, pad));
+}
+function reason() {
+  return world.safe(n) || (blocked(n, 5, 0) ? "Obstructed landing area" : "");
+}
+function land() {
+  if (status !== "flight") return;
+  if (alt > 55) {
+    auto = "down";
+    hud();
+    return;
+  }
+  const why = reason();
+  if (why) {
+    auto = "";
+    note(why + " · move to level open ground");
+    hud();
+    return;
+  }
+  auto = "land";
+  look = 0;
+  hud();
+}
+function act() {
+  if (status === "flight") {
+    land();
+    return;
+  }
+  if (status === "parked") {
+    let exit;
+    for (const [dx, dz] of [
+      [7, 0],
+      [-7, 0],
+      [0, 7],
+      [0, -7],
+    ]) {
+      const v = n.clone();
+      advance(v, f.clone(), dx, dz, world.R);
+      if (!blocked(v, 0.5, 0) && world.elevation(v) > 0) {
+        exit = v;
+        break;
+      }
+    }
+    if (!exit) {
+      note("Exit blocked · take off and reposition");
+      return;
+    }
+    n = exit;
+    status = "foot";
+    face(signal);
+    look = 0;
+    note("On foot · walk around the ship or use Face signal");
+  } else if (dist(n, park.n) < 8) {
+    status = "parked";
+    n = park.n.clone();
+    f = park.f.clone();
+    look = 0;
+    bounce = 0;
+    note("Aboard · ready for launch");
+  } else {
+    scan();
+    return;
+  }
+  auto = "";
+  velocity = 0;
+  hud();
+  save();
+}
+function scan() {
+  if (status !== "foot") return;
+  const d = dist(n, signal);
+  if (d >= 6) {
+    face(signal);
+    note("Approach the orange survey beacon · " + meters(d));
+    return;
+  }
+  if (interact(s, w, d)) {
+    if (done() && !record().completedAt) record().completedAt = s.elapsed;
+    traffic();
+    note(
+      done()
+        ? record().origin
+          ? "Specimen planted"
+          : "Survey complete · logged in journal"
+        : "Signal decoded · interact again to repair",
+    );
+    hud();
+    save();
+  } else note("Field record complete");
+}
+function launch() {
+  if (status !== "parked") return;
+  status = "flight";
+  park = null;
+  auto = "up";
+  look = 0;
+  hud();
+  save();
+}
+function manual() {
+  if (auto) {
+    auto = "";
+    hud();
+  }
+}
+function guide(next) {
+  if (status !== "flight") return;
+  auto = auto === next ? "" : next;
+  look = 0;
+  hud();
+}
+function toggleChart() {
+  if (status !== "flight" || route || opening) return;
+  if (alt < 1000 && !chart) {
+    note("Ascend above 1 km to navigate");
+    return;
+  }
+  chart = !chart;
+  drag = null;
+  auto = "";
+  target = s.id;
+  keys.clear();
+  hud();
+}
+function trip() {
+  if (target === s.id) {
+    toggleChart();
+    return;
+  }
+  const origin = coords(s.id),
+    end = coords(target);
+  route = { origin, end, t: 0, paused: false, length: origin.distanceTo(end) };
+  chart = false;
+  hud();
+}
+function journal() {
+  keys.clear();
+  paused = true;
+  $("entries").textContent = "";
+  const rows = [
+    "Drag to steer. W flies forward, S reverses, A/D strafe. Space climbs, Ctrl or left Shift descends. Scroll toward a planet to approach. Press E to land, exit, board or interact. On foot, Space jumps and Shift runs. M opens navigation above 1 km.",
+    "Survey the beacon, restore the site and carry a seed to another suitable world. Visit the field laboratory behind the beacon to catalog local conditions.",
+    ...Object.entries(s.logs)
+      .reverse()
+      .map(
+        ([k, v]) =>
+          k +
+          " · " +
+          (v.stage === 2 ? "Complete" : "Scanned") +
+          (v.origin ? " · seed from " + v.origin : "") +
+          (v.lab ? " · research filed" : ""),
+      ),
+  ];
+  for (const line of rows) {
+    const p = document.createElement("p");
+    p.textContent = line;
+    $("entries").append(p);
+  }
+  $("book").showModal();
+}
+$("close").onclick = () => $("book").close();
+$("book").onclose = () => {
+  paused = false;
+};
+function button(label, cb, hold) {
+  const b = document.createElement("button");
+  b.textContent = label;
+  if (hold) {
+    b.onpointerdown = (e) => {
+      b.setPointerCapture(e.pointerId);
+      keys.add(hold);
+    };
+    b.onlostpointercapture = () => keys.delete(hold);
+  } else b.onclick = cb;
+  $(hold ? "nav" : "actions").append(b);
+}
+let prev = "";
+function hud() {
+  if (!world) return;
+  $("actions").replaceChildren();
+  $("nav").replaceChildren();
+  const a = button;
+  if (route) {
+    a(route.paused ? "Resume" : "Brake", () => {
+      route.paused = !route.paused;
+      hud();
     });
-    for (const tree of groveState.trees) {
-      const x = tree.x + (tree.x > 0 ? 3 : -3),
-        z = -quest - 5 - tree.z;
-      for (const part of treeArtifact(tree).meshes) {
-        const geom = new T.BufferGeometry();
-        geom.setAttribute(
-          "position",
-          new T.Float32BufferAttribute(part.positions, 3),
+    a("Cancel route", () => {
+      route = null;
+      chart = true;
+      hud();
+    });
+    return;
+  }
+  if (chart) {
+    a(target === s.id ? "Resume flight" : "Fly to system", trip);
+    const el = document.createElement("input");
+    el.type = "number";
+    el.min = 1;
+    el.max = 100000;
+    el.value = target + 1;
+    el.ariaLabel = "Star number";
+    $("actions").append(el);
+    const locate = () => {
+      if (el.reportValidity() && el.value) {
+        target = el.valueAsNumber - 1;
+        hud();
+      }
+    };
+    el.onkeydown = (e) => {
+      if (e.key === "Enter") locate();
+    };
+    a("Locate", locate);
+    a("Next star", () => {
+      target = (target + 1) % 100000;
+      hud();
+    });
+    a("Close chart", toggleChart);
+  } else if (status === "flight") {
+    if (auto)
+      a("Stop approach", () => {
+        auto = "";
+        velocity = 0;
+        hud();
+      });
+    else if (alt > 55) a("Descend to surface", () => guide("down"));
+    else a("Land here", land);
+    if (!auto && alt < world.R * 2) a("Ascend to orbit", () => guide("orbit"));
+    if (alt >= 1000) {
+      a("Star chart", toggleChart);
+      a("Shift to " + "BCA"[s.reality], () => enter(w.id, (s.reality + 1) % 3));
+    }
+    if (!auto && alt < 1000) a("Face base", () => face(signal));
+    a("Forward", null, "KeyW");
+    a("Climb", null, "Space");
+    a("Lower", null, "ControlLeft");
+  } else if (status === "parked") {
+    a("Exit ship", act);
+    a("Take off", launch);
+  } else {
+    const near = dist(n, park.n) < 8;
+    if (near) a("Board ship", act);
+    const d = dist(n, signal);
+    if (d < 6)
+      a(
+        !record()?.stage
+          ? "Scan"
+          : !done()
+            ? w.suitability
+              ? "Restore grove"
+              : "Place relay"
+            : s.cargo &&
+                s.cargo !== w.key &&
+                !record().origin &&
+                w.suitability > 0.1
+              ? "Plant seed"
+              : "Read beacon",
+        scan,
+      );
+    if (done() && dist(n, sitePos) < 5 && !record().lab)
+      a("File research", () => {
+        record().lab = true;
+        save();
+        hud();
+        note("Field research archived");
+      });
+    a("Face signal", () => face(signal));
+    a("Find ship", () => face(park.n));
+    a("Walk", null, "KeyW");
+    a("Back", null, "KeyS");
+  }
+  a("Journal", journal);
+}
+function ui() {
+  const foot = status === "foot",
+    flying = status === "flight",
+    near = park ? dist(n, park.n) : 0,
+    d = dist(n, signal);
+  const signature = [
+    status,
+    chart,
+    !!route,
+    auto,
+    alt >= 1000,
+    alt > 55,
+    alt < world.R * 2,
+    near < 8,
+    d < 6,
+    dist(n, sitePos) < 5,
+  ].join();
+  if (signature !== prev) {
+    prev = signature;
+    // Navigation controls are rebuilt explicitly. Preserve an in-progress star number.
+    if (!chart && !route) hud();
+  }
+  if (performance.now() > messageTime) $("note").textContent = "";
+  $("title").textContent =
+    chart || route ? resolve(c, target, s.reality).name : w.name;
+  $("phase").textContent = chart
+    ? "STAR CHART"
+    : route
+      ? "STELLAR TRANSIT"
+      : foot
+        ? "ON FOOT"
+        : !flying
+          ? "LANDED"
+          : alt > 1400
+            ? "IN SPACE"
+            : alt > 180
+              ? "ATMOSPHERE"
+              : "LOW FLIGHT";
+  $("stats").innerHTML =
+    "<small>REALITY " +
+    "ABC"[s.reality] +
+    "</small><br>" +
+    (chart
+      ? "100,000 stars"
+      : route
+        ? Math.round(route.t * 100) + "%"
+        : flying
+          ? meters(alt) + " AGL · " + Math.round(moveSpeed) + " m/s"
+          : foot
+            ? "Ship " + meters(near)
+            : "Engines idle") +
+    "<br>" +
+    w.temperature +
+    " K · " +
+    w.gravity.toFixed(2) +
+    " g" +
+    (storage ? "" : "<br>Session only");
+  $("objective").textContent = chart
+    ? "STELLAR NAVIGATION"
+    : route
+      ? "CRUISE"
+      : foot
+        ? done()
+          ? record().lab
+            ? "RESEARCH FILED"
+            : "FIELD LAB · " + meters(dist(n, sitePos))
+          : "SIGNAL · " + meters(d)
+        : !flying
+          ? "TOUCHDOWN CONFIRMED"
+          : auto === "land"
+            ? "LANDING"
+            : auto === "down"
+              ? "DESCENDING"
+              : auto
+                ? "CLIMBING"
+                : alt <= 55
+                  ? reason() || "LANDING AVAILABLE"
+                  : "SURVEY SKIFF";
+  $("tip").textContent = chart
+    ? "Select a star or enter its number · Drag to rotate · Scroll to zoom"
+    : route
+      ? "Use Brake to pause flight or cancel to return."
+      : foot
+        ? "WASD to walk · Drag to look · E to interact · Space to jump · Shift to run"
+        : !flying
+          ? "E to exit the spacecraft · Take off to fly again"
+          : alt > 55
+            ? "Fly down with Ctrl or scroll · Space climbs · WASD steers · Drag to look"
+            : "Move to clear ground · E to land · Space climbs · Drag to steer";
+  $("cross").textContent = foot ? "＋" : "";
+  const mark = $("mark");
+  mark.textContent = "";
+  if (!chart && !route && alt < 360) {
+    let base = done() && !record().lab ? sitePos : signal;
+    let p = world.pos(base, done() ? 5 : 4);
+    if (foot && near > 8 && park.n.dot(f) > base.dot(f) && park.n.dot(f) > 0)
+      p = world.pos(park.n, 4);
+    p.project(cam);
+    if (p.z < 1 && p.z > 0 && Math.abs(p.x) < 0.96 && Math.abs(p.y) < 0.83) {
+      mark.textContent = "◇";
+      mark.style.left = 50 + p.x * 50 + "%";
+      mark.style.top = 50 - p.y * 50 + "%";
+    }
+  }
+}
+function physics(dt) {
+  const foot = status === "foot";
+  if (status === "parked") return;
+  const held = (k) => +keys.has(k);
+  const z = held("KeyW") + held("ArrowUp") - held("KeyS") - held("ArrowDown"),
+    x = held("KeyD") - held("KeyA");
+  f.applyAxisAngle(n, (held("ArrowLeft") - held("ArrowRight")) * 1.6 * dt);
+  if (foot) {
+    velocity -= 9.81 * w.gravity * dt;
+    bounce = Math.max(0, bounce + velocity * dt);
+    if (!bounce) velocity = 0;
+  } else {
+    const up = held("Space") - Math.max(held("ShiftLeft"), held("ControlLeft"));
+    if (up) manual();
+    const rate = Math.min(6800, 8 + alt * 1.02);
+    let demand = up * rate;
+    if (auto === "down") demand = -rate;
+    if (auto === "up" || auto === "orbit") demand = rate;
+    if (auto === "land") demand = -Math.min(19, 1.1 + alt * 0.78);
+    velocity += (demand - velocity) * (1 - Math.exp(-dt * 8));
+    alt = clamp(alt + dt * velocity, auto === "land" ? 0 : 2.6, world.R * 3.4);
+    if (auto === "down" && alt <= 15) {
+      alt = Math.min(alt, 14);
+      velocity = 0;
+      manual();
+      note("Hovering · choose Land here");
+    }
+    if (
+      (auto === "up" && alt > 25) ||
+      (auto === "orbit" && alt >= world.R * 2.12)
+    ) {
+      velocity = 0;
+      manual();
+    }
+    if (auto === "land" && alt <= 0.03) {
+      if (reason()) {
+        alt = 9;
+        manual();
+        note("Landing aborted · obstruction");
+        return;
+      }
+      alt = velocity = 0;
+      status = "parked";
+      park = { n: n.clone(), f: f.clone() };
+      auto = "";
+      look = 0;
+      hud();
+      save();
+      return;
+    }
+    if (!auto && alt < 16 && blocked(n, 3, alt)) alt += dt * 18;
+  }
+  const speed = foot
+    ? held("ShiftLeft")
+      ? 11
+      : 5.6
+    : Math.min(2900, (24 + alt * 0.67) / (0.78 + w.pressure * 0.22));
+  moveSpeed = Math.hypot(x, z) ? speed : Math.abs(velocity);
+  if ((!x && !z) || auto === "land") return;
+  const norm = (dt * speed) / Math.max(1, Math.hypot(z, x)),
+    a = n.clone(),
+    b = f.clone();
+  advance(a, b, x * norm, z * norm, world.R + world.ground(n) + alt);
+  if (
+    foot &&
+    (dist(a, park.n) < 4.35 ||
+      Math.abs(world.ground(a) - world.ground(n)) > norm * 1.2 + 0.1)
+  )
+    return;
+  if (alt < 20 && blocked(a, foot ? 0.36 : 3, alt)) return;
+  n = a;
+  f = b;
+}
+function camera() {
+  const up = n,
+    base = world.pos(n, alt),
+    foot = status === "foot";
+  const downward = clamp(
+    Math.log(1 + alt / 45) / Math.log(1 + world.R / 45),
+    0,
+    1,
+  );
+  const pitch = clamp(look - (foot ? 0 : 0.26 + downward * 1.305), -1.57, 1.27);
+  const aim = f
+    .clone()
+    .multiplyScalar(Math.cos(pitch))
+    .addScaledVector(up, Math.sin(pitch));
+  cam.up.copy(up);
+  cam.position.copy(base).addScaledVector(up, foot ? 1.75 + bounce : 2.6);
+  if (!foot)
+    cam.position
+      .addScaledVector(aim, -19 - 14 * downward)
+      .addScaledVector(up, 2.2)
+      .addScaledVector(f, downward * 8);
+  if (!foot) {
+    const dir = cam.position.clone().normalize();
+    cam.position.setLength(
+      Math.max(cam.position.length(), world.R + world.ground(dir) + 1),
+    );
+  }
+  cam.lookAt(cam.position.clone().add(aim));
+  const p = park || { n, f };
+  skiff.position.copy(world.pos(p.n, alt));
+  skiff.quaternion.setFromRotationMatrix(basis(p.n, p.f));
+  const atmosphere = clamp(1 - alt / 2400, 0, 1),
+    t = s.elapsed;
+  sun.position
+    .set(-0.6, Math.cos(t / 440), Math.sin(t / 440) + 0.4)
+    .normalize();
+  const light = clamp(0.38 + n.dot(sun.position), 0.22, 1);
+  skyLight.position.copy(sun.position).multiplyScalar(59000);
+  moon.position.set(
+    Math.cos(t / 118) * 27800,
+    8200,
+    Math.sin(t / 118) * 27800 - 11900,
+  );
+  sky.position.copy(cam.position);
+  sky.material.opacity = 1 - atmosphere * light;
+  sky.visible = sky.material.opacity > 0.05;
+  cloud.rotation.y = t * 0.006;
+  cloud.material.opacity = 0.76 * clamp(Math.abs(alt - 604) / 160, 0.12, 1);
+  air.material.uniforms.opacity.value = 1 - atmosphere;
+  air.visible = alt > 560;
+  ambient.intensity = 0.7 + light;
+  const mist = Math.exp(-(((alt - 600) / 100) ** 2));
+  const tint = new T.Color(0x8ec6e0)
+    .multiplyScalar(light)
+    .lerp(new T.Color(0xeaf4ff), mist * 0.9);
+  scene.background = space.clone().lerp(tint, atmosphere);
+  fog.color.copy(scene.background);
+  fog.density =
+    atmosphere * (0.00026 + 0.0024 * Math.exp(-alt / 185)) + 0.008 * mist;
+  scene.fog = alt < 2400 ? fog : null;
+}
+let last = performance.now();
+function tick(now) {
+  const dt = clamp((now - last) / 1000, 0, 0.25);
+  last = now;
+  if (!opening && !paused && !document.hidden) {
+    s.elapsed += dt;
+    const navigating = !!route || chart;
+    map.visible = navigating;
+    planet.visible =
+      skiff.visible =
+      skyLight.visible =
+      moon.visible =
+        !navigating;
+    if (navigating) {
+      scene.background = space;
+      scene.fog = null;
+      sky.visible = false;
+      halo.visible = chart;
+      cam.up.set(0, 1, 0);
+      if (chart) {
+        const d = (116 * zoom) / Math.min(1, cam.aspect);
+        cam.position.set(
+          d * Math.cos(incline) * Math.sin(rotation),
+          d * Math.sin(incline),
+          d * Math.cos(incline) * Math.cos(rotation),
         );
-        geom.setIndex(part.indices);
-        geom.computeVertexNormals();
-        const o = mesh(
-          land,
-          geom,
-          part.material === "leaf"
-            ? C(w.hue + tree.species * 39, 0.6, 0.48)
-            : 0x52312a,
-        );
-        o.position.set(x, height(x, z) - 0.12, z);
+        cam.lookAt(0, 0, 0);
+        halo.position.copy(coords(target));
+        halo.quaternion.copy(cam.quaternion);
+        halo.scale.setScalar(1.6 * zoom);
+      } else {
+        if (!route.paused)
+          route.t = Math.min(1, route.t + dt / (3 + route.length * 0.06));
+        cam.position.lerpVectors(route.origin, route.end, route.t * 0.999);
+        cam.lookAt(route.end);
+        if (route.t === 1) {
+          route = null;
+          enter(target, s.reality);
+        }
+      }
+    } else {
+      for (let remaining = dt; remaining > 0; remaining -= 1 / 60)
+        physics(Math.min(remaining, 1 / 60));
+      if (Math.floor(s.elapsed / 45) > lastAge) {
+        const age = Math.min(4096, Math.floor(s.elapsed / 45));
+        s.year = Math.max(s.year, age);
+        w = history(resolve(c, s.id, s.reality), s.year);
+        traffic();
+      }
+      terrain.update(n, alt);
+      camera();
+      outpost.animate(s.elapsed, cam.position);
+    }
+    if (!opening) {
+      cam.updateMatrixWorld();
+      ui();
+      renderer.render(scene, cam);
+      if ((elapsedSave += dt) > 2) {
+        elapsedSave = 0;
+        save();
       }
     }
   }
-  object(w.designs[w.suitability ? 0 : 3], 0, -quest, 2.2);
-  if (done)
-    object(
-      w.designs[w.suitability ? 1 : 3],
-      3,
-      -quest,
-      1 + Math.min(2, (s.year - log().year) * 0.2),
-    );
-  if (log()?.origin)
-    object(
-      resolve(c, Number(log().origin.split("/S")[1].split("/")[0]), 0)
-        .designs[0],
-      -3,
-      -quest,
-      1,
-    );
-  if (w.suitability)
-    for (let i = 0; i < Math.min(5, w.herd); i++)
-      fleet.push(object(w.designs[2], 8 + i * 6, -quest, 1));
-  marker = mesh(
-    land,
-    new T.TorusGeometry(0.45, 0.04, 8, 28),
-    done ? 0x91ff95 : 0xffd780,
-    false,
-  );
-  marker.position.set(0, height(0, -quest) + 6, -quest);
-}
-async function travel(id, r) {
-  if (mode === "transit") return;
-  mode = "transit";
-  from.copy(cam.position);
-  const result = await engine.produce("expedition", { id, reality: r });
-  w = result.outputs.world;
-  if (cloud) cloud.material.map.dispose();
-  s.year++;
-  s.id = target = id;
-  s.reality = r;
-  quest = 10 + ((w.id + 3 * w.reality) % 9);
-  w = history(w, Math.min(300, s.year));
-  backdrop();
-  planet();
-  surface();
-  save();
-  hud();
-  start = performance.now();
-}
-function orbit(d) {
-  cam.position.set(
-    d * Math.sin(angle) * Math.cos(pitch),
-    d * Math.sin(pitch),
-    d * Math.cos(angle) * Math.cos(pitch),
-  );
-  cam.lookAt(0, 0, 0);
-}
-function step(dt) {
-  const v =
-    (keys.has("KeyW") || keys.has("ArrowUp") || motion === "forward" ? 1 : 0) -
-    (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0);
-  const u = +keys.has("KeyD") - keys.has("KeyA");
-  angle += (+keys.has("ArrowRight") - keys.has("ArrowLeft")) * dt * 1.6;
-  const flying = mode === "flight";
-  const speed = flying
-    ? (dt * 29) / (0.65 + 0.28 * w.pressure)
-    : (dt * 6) / Math.sqrt(w.gravity);
-  if (flying)
-    alt = T.MathUtils.clamp(
-      alt +
-        (dt * 24 * (+keys.has("Space") - keys.has("ShiftLeft"))) /
-          Math.sqrt(w.gravity),
-      3,
-      115,
-    );
-  px = T.MathUtils.clamp(
-    px + (u * Math.cos(angle) + v * Math.sin(angle)) * speed,
-    -175,
-    175,
-  );
-  pz = T.MathUtils.clamp(
-    pz + (u * Math.sin(angle) - v * Math.cos(angle)) * speed,
-    -175,
-    175,
-  );
-  cam.position.set(px, height(px, pz) + 2 + (flying ? alt : 0), pz);
-  cam.rotation.set(pitch, -angle, 0, "YXZ");
-  if (flying) {
-    $("help").textContent =
-      Math.round(alt) +
-      " m AGL · Signal " +
-      Math.round(dist()) +
-      " m · WASD to fly · Space / Shift altitude · Drag to look";
-    return;
-  }
-  const d = dist(),
-    stage = log()?.stage || 0;
-  $("help").textContent =
-    (stage === 2
-      ? "Survey complete · " +
-        (log().origin
-          ? "Seed planted"
-          : w.suitability
-            ? "Grove restored"
-            : "Relay online")
-      : stage === 1
-        ? w.suitability
-          ? "Native sample acquired · Restore this grove"
-          : "Barren site · Install a survey relay"
-        : designs[w.designs[w.suitability ? 0 : 3]].name +
-          " · " +
-          Math.ceil(d) +
-          " m" +
-          (d < 6 ? " · In range" : " · Approach gold ring")) +
-    "  /  WASD or hold forward · Drag to look";
-}
-
-let last = performance.now();
-function tick(now) {
-  const dt = Math.min(0.1, (now - last) / 1000);
-  last = now;
-  const t0 = T.MathUtils.smoothstep(now - start, 0, 2400);
-  map.visible = mode === "chart" || mode === "transit";
-  land.visible =
-    mode === "flight" || mode === "ground" || (mode === "descent" && t0 > 0.62);
-  body.visible = !map.visible && !land.visible;
-  background.visible = body.visible;
-  scene.background = land.visible ? C(202 + w.reality * 18, 0.4, 0.64) : sky;
-  scene.fog = land.visible ? new T.Fog(scene.background, 30, 210) : null;
-  if (mode === "chart") {
-    orbit((110 * zoom) / Math.min(1, cam.aspect));
-    halo.position.copy(locationOf(target));
-    halo.quaternion.copy(cam.quaternion);
-    halo.scale.setScalar(cam.position.distanceTo(halo.position) * 0.015);
-  } else if (mode === "transit") {
-    const p = locationOf(target);
-    cam.position.lerpVectors(from, p, t0 * 0.999);
-    cam.lookAt(p);
-    if (t0 === 1) {
-      mode = "orbit";
-      angle = pitch = 0;
-      hud();
-    }
-  } else if (mode === "orbit") {
-    orbit(80);
-    cloud.rotation.y += dt * 0.032;
-  } else if (mode === "descent") {
-    if (t0 <= 0.62) orbit(80 - 82 * t0);
-    else {
-      cam.position.set(0, height(0, 0) + 2 + (1 - t0) * 375, (1 - t0) * 156);
-      cam.lookAt(0, height(0, -quest) + 2, -quest);
-    }
-    if (t0 === 1) {
-      mode = "ground";
-      px = pz = 0;
-      hud();
-    }
-  } else {
-    step(dt);
-    marker.lookAt(cam.position);
-    fleet.forEach((o, i) => {
-      o.position.z = -quest + Math.sin(now * 0.0007 + i) * 7;
-      o.position.y = height(o.position.x, o.position.z);
-      o.rotation.y = Math.cos(now * 0.0007 + i) > 0 ? 0 : Math.PI;
-    });
-  }
-  renderer.render(scene, cam);
   requestAnimationFrame(tick);
 }
 canvas.onpointerdown = (e) => {
@@ -721,26 +915,29 @@ canvas.onpointerdown = (e) => {
   canvas.setPointerCapture(e.pointerId);
 };
 canvas.onpointermove = (e) => {
-  if (!drag || !["chart", "orbit", "ground", "flight"].includes(mode)) return;
-  angle -= (e.clientX - drag[0]) * 0.005;
-  pitch = T.MathUtils.clamp(
-    pitch + (e.clientY - drag[1]) * 0.005 * (land.visible ? -1 : 1),
-    -1.48,
-    1.48,
-  );
+  if (!drag || opening || route) return;
+  const dx = e.clientX - drag[0],
+    dy = e.clientY - drag[1];
+  if (chart) {
+    rotation -= dx * 0.006;
+    incline = clamp(incline + dy * 0.005, -1.5, 1.5);
+  } else if (status !== "parked") {
+    f.applyAxisAngle(n, -dx * 0.005);
+    look = clamp(look - dy * 0.005, -1.38, 1.52);
+  }
   drag[0] = e.clientX;
   drag[1] = e.clientY;
 };
 canvas.onpointerup = (e) => {
   if (
+    chart &&
     drag &&
-    mode === "chart" &&
-    Math.hypot(e.clientX - drag[2], e.clientY - drag[3]) < 5
+    Math.hypot(e.clientX - drag[2], e.clientY - drag[3]) < 6
   ) {
-    let best = 144;
+    let best = 180;
     const p = V();
     for (let i = 0; i < 100000; i++) {
-      p.fromArray(c.xyz, 3 * i).project(cam);
+      p.fromArray(c.xyz, i * 3).project(cam);
       if (Math.abs(p.z) > 1) continue;
       const d =
         (((p.x + 1) * innerWidth) / 2 - e.clientX) ** 2 +
@@ -754,19 +951,36 @@ canvas.onpointerup = (e) => {
   }
   drag = null;
 };
+canvas.onpointercancel = () => (drag = null);
 canvas.onwheel = (e) => {
-  if (mode === "chart")
-    zoom = T.MathUtils.clamp(zoom * Math.exp(0.001 * e.deltaY), 0.35, 2);
+  if (chart) zoom = clamp(zoom * Math.exp(e.deltaY * 0.001), 0.4, 2);
+  else if (status === "flight" && !route && !opening) {
+    if (e.deltaY < 0 && alt <= 15) return;
+    auto = e.deltaY < 0 ? "down" : "orbit";
+    look = 0;
+    hud();
+  }
 };
-onkeydown = (e) => {
-  if (e.target.tagName === "INPUT" || document.querySelector("dialog")) return;
+window.onkeydown = (e) => {
+  if (opening || paused || e.target.tagName === "INPUT") return;
+  if (["Space", "ArrowUp", "ArrowDown"].includes(e.code)) e.preventDefault();
+  if (e.repeat) return;
   keys.add(e.code);
-  if (e.code === "KeyE" && !e.repeat) use();
+  if (e.code === "KeyM") toggleChart();
+  if (route || chart) return;
+  if (e.code === "KeyE") act();
+  if (e.code === "KeyF") scan();
+  if (e.code === "Escape") manual();
+  if (e.code === "Space" && status === "foot" && bounce === 0) velocity = 5.7;
 };
-onkeyup = (e) => keys.delete(e.code);
-onblur = () => {
+window.onkeyup = (e) => keys.delete(e.code);
+window.onblur = () => {
   keys.clear();
-  motion = "";
+  drag = null;
+  save();
 };
-hud();
-requestAnimationFrame(tick);
+enter(s.id, s.reality, true)
+  .then(() => requestAnimationFrame(tick))
+  .catch((e) => {
+    $("note").textContent = "Unable to load planet · " + e.message;
+  });
