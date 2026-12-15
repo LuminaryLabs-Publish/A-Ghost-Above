@@ -185,6 +185,28 @@
           max-width: 90vw;
         }
       }
+      #panel{width:min(625px,94vw);background:linear-gradient(145deg,#0b1e31f5,#050e19f7);border:1px solid #7db3c859;padding:clamp(18px,4vw,46px);box-shadow:0 20px 90px #0006}
+      #panel::backdrop{background:linear-gradient(90deg,#03122199,transparent),radial-gradient(ellipse at 76% 28%,#52d6d62b,transparent 45%)}
+      #panel h2{font:normal clamp(25px,5vw,48px) Georgia;margin:12px 0}
+      #panel button:first-of-type{background:#ffd390;color:#132238}
+      #panel p{color:#cadce6;overflow-wrap:anywhere}
+      #panel input,select{color:white;background:#132b40;border:1px solid #4d6c85;border-radius:7px;padding:8px;width:min(235px,80%)}
+      #warning{color:#ffc97e}
+      .large button,.large #tip,.large aside,.large small{font-size:17px}
+      body:has(#panel[open]) :is(header,footer,aside,#nav,#note,#cross,#mark){visibility:hidden}
+      #panel.home{margin:auto auto auto 6%;width:min(440px,88vw);background:linear-gradient(115deg,#041324e6,#07152580);border:1px solid #7db3c84a;backdrop-filter:blur(12px)}
+      #panel.home h2{font-size:clamp(44px,7vw,82px);line-height:1.02;letter-spacing:-.055em}
+      #panel.home button{display:block;text-align:left;width:100%;border-radius:5px;margin:8px 0;background:#0c20369c;border-color:#aec8da3d;padding:12px 19px;color:#ecf5ff}
+      #panel.home button:first-of-type{background:#ffdb9c;color:#172738}
+      #panel.home button:hover,#panel.home button:focus-visible{border-color:#ffdb9c}
+      #panel.home::backdrop{background:linear-gradient(90deg,#020816c4,transparent 65%)}
+      #panel:focus{outline:none}
+      #objective{line-height:1.6;color:#ffe2a8}
+      #actions{max-height:24vh;overflow-y:auto;pointer-events:auto}
+      #actions button{margin:3px 3px 0 0}
+      #actions button:only-child{border-color:#e8cd93}
+      #stats{pointer-events:none}
+      @media(max-height:540px){#panel.home h2{font-size:38px}#panel.home{max-height:96vh;padding:15px 24px}#panel.home button{padding:7px 10px}}
     </style>
   </head>
   <body>
@@ -203,6 +225,7 @@
       <div id="tip">Preparing the expedition…</div>
       <div id="actions"></div>
     </footer>
+    <dialog id="panel"><small>GHOST   /   EXPEDITION LOG</small><div id="contents"></div><div id="warning" role="status"></div></dialog>
     <dialog id="book">
       <h2>Field journal</h2>
       <div id="entries"></div>

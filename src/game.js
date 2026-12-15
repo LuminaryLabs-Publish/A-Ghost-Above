@@ -19,18 +19,57 @@ const $ = (id) => document.getElementById(id);
 window.addEventListener("error", (e) => {
   $("note").textContent = "Flight interrupted. Reload to resume. " + e.message;
 });
-let s = initial(),
-  storage = true;
-const key = "ghost/planetfall/2";
+import { populate, decorate, transact } from "./districts.js";
+import { shell } from "./interface.js";
+import {
+  character,
+  threshold,
+  objective,
+  awards,
+  advanceQuest,
+  next,
+  echo,
+} from "./progress.js";
+import { drift, cruise, freeStep, nearest } from "./flight.js";
+const settings = {
+  sound: "On",
+  assist: "Manual",
+  quality: "Full",
+  sensitivity: "Normal",
+  hud: "Normal",
+};
 try {
-  const json = localStorage.getItem(key) || localStorage.getItem(s.schema);
-  if (json) s = restore(json);
-} catch {
-  storage = false;
+  Object.assign(
+    settings,
+    JSON.parse(localStorage.getItem("ghost/settings") || "{}"),
+  );
+} catch {}
+document.body.classList.toggle("large", settings.hud === "Large");
+let s = { ...initial(), elapsed: 0, profile: character() },
+  storage = true,
+  screen,
+  region,
+  running = false;
+let c = catalog(s.seed),
+  engine = createFactoryService(expedition(c)),
+  roll = 0,
+  motion = [0, 0, 0],
+  audio;
+function chime() {
+  if (settings.sound !== "On" || !window.AudioContext) return;
+  try {
+    audio ??= new AudioContext();
+    const osc = audio.createOscillator(),
+      amp = audio.createGain();
+    osc.frequency.value = 523;
+    osc.connect(amp);
+    amp.connect(audio.destination);
+    amp.gain.value = 0.06;
+    amp.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.45);
+    osc.start();
+    osc.stop(audio.currentTime + 0.5);
+  } catch {}
 }
-s.elapsed = Number.isFinite(s.elapsed) && s.elapsed >= 0 ? s.elapsed : 0;
-const c = catalog(s.seed),
-  engine = createFactoryService(expedition(c));
 const renderer = new T.WebGLRenderer({
   antialias: true,
   logarithmicDepthBuffer: true,
@@ -45,7 +84,9 @@ const gl = renderer.getContext(),
     ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "",
   );
 function resize() {
-  renderer.setPixelRatio(Math.min(lite ? 0.69 : 1.5, devicePixelRatio));
+  renderer.setPixelRatio(
+    Math.min(lite || settings.quality === "Eco" ? 0.69 : 1.5, devicePixelRatio),
+  );
   renderer.setSize(innerWidth, innerHeight);
   cam.aspect = innerWidth / innerHeight;
   cam.updateProjectionMatrix();
@@ -179,8 +220,8 @@ function note(str, ms = 3600) {
   $("note").textContent = str;
   messageTime = performance.now() + ms;
 }
-function save() {
-  if (!storage || !world || opening) return;
+async function save(manualSave = false) {
+  if (!running || !world || opening) return false;
   s.flight = {
     status,
     loc: savePoint(n, f),
@@ -188,31 +229,51 @@ function save() {
     alt,
     look,
     body: w.key,
+    motion: [...motion],
+    roll,
+    velocity,
+    bounce,
+    auto,
+    route: route?.free
+      ? { ...route, pos: [...route.pos] }
+      : route
+        ? {
+            target,
+            t: route.t,
+            speed: route.speed,
+            x: route.x,
+            y: route.y,
+            paused: route.paused,
+          }
+        : null,
   };
-  try {
-    localStorage.setItem(key, JSON.stringify(s));
-  } catch {
-    storage = false;
-    note("Storage unavailable · progress is temporary");
-  }
+  storage = await screen.save(manualSave === true);
+  if (!storage) note("Session only · export your save before leaving");
+  return storage;
 }
-window.addEventListener("pagehide", save);
+window.addEventListener("pagehide", () => save());
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) save();
+});
 function traffic() {
   if (outpost) {
     planet.remove(outpost.village);
     dispose(outpost.village);
   }
   lastAge = Math.floor(s.elapsed / 45);
-  outpost = station(planet, w, world, s);
+  outpost = station(planet, w, world, s, region, engine);
+  decorate(outpost.village, world, s.profile);
 }
 async function enter(id, r, first = false) {
   opening = true;
   const production = await engine.produce("expedition", { id, reality: r });
   s.year = Math.min(4096, Math.max(s.year, Math.floor(s.elapsed / 45)));
+  region = production.outputs.region;
   w = history(production.outputs.world, s.year);
   s.id = target = id;
   s.reality = r;
   world = globe(w);
+  populate(world, w, s.profile);
   const { R } = world;
   if (terrain) terrain.close();
   dispose(planet);
@@ -220,6 +281,26 @@ async function enter(id, r, first = false) {
   terrain = landscape(planet, world, w);
   water = solid(planet, new T.SphereGeometry(R, 256, 160), 0x11668a);
   water.material.roughness = 0.32;
+  water.material.flatShading = false;
+  water.material.emissive.setHex(0x03121d);
+  const ripples = new Uint8Array(256 * 256 * 4);
+  for (let i = 0; i < 256 * 256; i++) {
+    const u = ((i % 256) * Math.PI) / 128,
+      v = (Math.floor(i / 256) * Math.PI) / 128;
+    const a =
+      Math.sin(v * 28 + Math.cos(3 * u) + Math.sin(2 * v)) *
+      Math.cos(u * 5 + v * 4);
+    const b = Math.cos(v * 52 + Math.sin(u * 9) + Math.sin(3 * v));
+    ripples.set([128 + 38 * a, 128 + 50 * b, 246, 255], i * 4);
+  }
+  const map = new T.DataTexture(ripples, 256, 256);
+  map.needsUpdate = true;
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  map.repeat.set(110, 55);
+  map.generateMipmaps = true;
+  map.minFilter = T.LinearMipmapLinearFilter;
+  map.magFilter = T.LinearFilter;
+  water.material.normalMap = map;
   const data = document.createElement("canvas");
   data.width = 512;
   data.height = 256;
@@ -288,8 +369,13 @@ async function enter(id, r, first = false) {
   f = V(0, 0, -1);
   park = null;
   alt = 2.12 * R;
+  motion = [0, 0, 0];
+  roll = 0;
+  route = null;
+  chart = false;
   look = velocity = bounce = 0;
   auto = "";
+  look = -1.49;
   if (first && s.flight) {
     try {
       const v = s.flight,
@@ -301,7 +387,7 @@ async function enter(id, r, first = false) {
         (v.status !== "flight" && !q) ||
         !Number.isFinite(v.alt) ||
         v.alt < 0 ||
-        v.alt > 40000 ||
+        v.alt > 70000 ||
         !Number.isFinite(v.look)
       )
         throw Error();
@@ -310,14 +396,66 @@ async function enter(id, r, first = false) {
       status = v.status;
       park = q;
       alt = v.alt;
-      look = v.look;
+      look = clamp(v.look, -1.56, 1.56);
+      if (
+        v.motion?.length === 3 &&
+        Array.isArray(v.motion) &&
+        v.motion.every((i) => Number.isFinite(i) && Math.abs(i) < 20000)
+      )
+        motion = v.motion.slice();
+      roll = Number.isFinite(v.roll) ? v.roll : 0;
+      velocity = Number.isFinite(v.velocity)
+        ? clamp(v.velocity, -7000, 7000)
+        : 0;
+      bounce = Number.isFinite(v.bounce) ? clamp(v.bounce, 0, 80) : 0;
+      if (
+        status === "flight" &&
+        ["up", "orbit", "down", "land"].includes(v.auto)
+      )
+        auto = v.auto;
+      if (
+        v.route?.free &&
+        status === "flight" &&
+        Array.isArray(v.route.pos) &&
+        v.route.pos.length === 3 &&
+        [...v.route.pos, v.route.pitch, v.route.yaw, v.route.velocity].every(
+          Number.isFinite,
+        )
+      ) {
+        route = {
+          free: true,
+          pos: v.route.pos.slice(),
+          yaw: v.route.yaw,
+          pitch: v.route.pitch,
+          velocity: v.route.velocity,
+          paused: !!v.route.paused,
+        };
+      } else if (
+        v.route &&
+        status === "flight" &&
+        Number.isInteger(v.route.target) &&
+        v.route.target >= 0 &&
+        v.route.target < 100000 &&
+        v.route.target !== s.id &&
+        [v.route.t, v.route.speed, v.route.x, v.route.y].every(Number.isFinite)
+      ) {
+        target = v.route.target;
+        trip();
+        Object.assign(route, {
+          t: clamp(v.route.t, 0, 1),
+          speed: clamp(v.route.speed, 0, 3),
+          x: clamp(v.route.x, -1, 1),
+          y: clamp(v.route.y, -1, 1),
+          paused: !!v.route.paused,
+        });
+      }
     } catch {
       note("Saved coordinates invalid · returned to orbit");
     }
   }
   terrain.update(n, alt, true);
   opening = false;
-  save();
+  if (running) save();
   hud();
 }
 function basis(up, dir) {
@@ -333,13 +471,24 @@ function face(p) {
   look = 0;
 }
 function blocked(v, pad, h) {
-  return terrain.blocked(v, pad, h) || (h < 8 && outpost.blocked(v, pad));
+  return (
+    (h < 11 &&
+      world.districts.some((d) =>
+        d.bases.some(
+          (b) => v.distanceToSquared(b) * world.R ** 2 < (pad + 3) ** 2,
+        ),
+      )) ||
+    terrain.blocked(v, pad, h) ||
+    (h < 8 && outpost.blocked(v, pad))
+  );
 }
 function reason() {
   return world.safe(n) || (blocked(n, 5, 0) ? "Obstructed landing area" : "");
 }
 function land() {
   if (status !== "flight") return;
+  motion = [0, 0, 0];
+  roll = 0;
   if (alt > 55) {
     auto = "down";
     hud();
@@ -403,6 +552,10 @@ function act() {
 }
 function scan() {
   if (status !== "foot") return;
+  if (next(s.profile, region) > 0 && next(s.profile, region) < 8) {
+    note(mission().title);
+    return;
+  }
   const d = dist(n, signal);
   if (d >= 6) {
     face(signal);
@@ -464,17 +617,117 @@ function trip() {
   }
   const origin = coords(s.id),
     end = coords(target);
-  route = { origin, end, t: 0, paused: false, length: origin.distanceTo(end) };
+  route = {
+    origin,
+    end,
+    x: 0,
+    y: 0,
+    speed: 1,
+    t: 0,
+    paused: false,
+    length: origin.distanceTo(end),
+  };
   chart = false;
   hud();
 }
+function destination() {
+  return world.districts.find((d) => d.key === s.profile.routes[w.key]);
+}
+function course() {
+  const d = destination();
+  if (d) return s.profile.contracts[d.key] === 1 ? d.field : d.point;
+  if (s.profile.routes[w.key] === "ship" && park) return park.n;
+  return mission().site || signal;
+}
+function locations() {
+  keys.clear();
+  paused = true;
+  drag = null;
+  const el = $("entries");
+  el.replaceChildren();
+  $("book").querySelector("h2").textContent = "Planetary routes";
+  const text = document.createElement("p");
+  text.textContent =
+    region.faction +
+    " · " +
+    s.profile.funds +
+    " credits · Choose a bearing. Fly above terrain and slow down before landing.";
+  el.append(text);
+  function pin(label, key, site) {
+    const b = document.createElement("button");
+    b.textContent = label + " · " + meters(dist(n, site));
+    b.onclick = () => {
+      s.profile.routes[w.key] = key;
+      face(course());
+      $("book").close();
+      hud();
+      save();
+    };
+    el.append(b);
+  }
+  pin("Campaign", "", mission().site || signal);
+  if (park) pin("Parked ship", "ship", park.n);
+  for (const d of world.districts)
+    pin(
+      d.name +
+        " · " +
+        (s.profile.contracts[d.key] === 2 ? "Trading post" : d.job),
+      d.key,
+      d.point,
+    );
+  $("book").showModal();
+}
+function local() {
+  return world.districts.find((d) => dist(n, d.point) < 12);
+}
+function fieldActions(a) {
+  a("Routes", locations);
+  const dest = destination();
+  const d = local() || dest;
+  if (status !== "foot" || !d) return;
+  const stage = s.profile.contracts[d.key] || 0;
+  if (stage === 1 && dist(n, d.field) >= reach()) return;
+  if (stage !== 1 && dist(n, d.point) >= 12) return;
+  const action = ["inspect", "sample", "trade", "resolve"][stage];
+  a(["Meet surveyor", d.job, "Buy medkit", "Report findings"][stage], () => {
+    s.profile.routes[w.key] = d.key;
+    note(transact(s.profile, d, action));
+    traffic();
+    save();
+    hud();
+    chime();
+  });
+}
 function journal() {
+  $("book").querySelector("h2").textContent = "Field journal";
   keys.clear();
   paused = true;
   $("entries").textContent = "";
   const rows = [
-    "Drag to steer. W flies forward, S reverses, A/D strafe. Space climbs, Ctrl or left Shift descends. Scroll toward a planet to approach. Press E to land, exit, board or interact. On foot, Space jumps and Shift runs. M opens navigation above 1 km.",
-    "Survey the beacon, restore the site and carry a seed to another suitable world. Visit the field laboratory behind the beacon to catalog local conditions.",
+    "Drag to steer. W flies forward, S reverses, A/D strafe. Space climbs, Ctrl descends. Shift boosts. X brakes. R levels the ship. Scroll toward a planet to approach. Press E to land, exit, board or interact. On foot, Space jumps and Shift runs. M opens navigation above 1 km.",
+    "The Forest Beneath the Signal · The grove has fallen silent. Trace the last living spores before the next migration. Earn 1,000 XP and open a path into another history.",
+    mission().title,
+    ...world.districts
+      .filter((d) => s.profile.contracts[d.key])
+      .map(
+        (d) =>
+          d.name +
+          " · " +
+          d.job +
+          " · " +
+          ["", "Visit field station", "Complete", "Report findings"][
+            s.profile.contracts[d.key]
+          ],
+      ),
+    ...Object.entries(s.profile.discoveries)
+      .filter(
+        ([k]) =>
+          k.includes("/outpost/") && !world.districts.some((d) => d.key === k),
+      )
+      .map(([k, v]) => v + " · Complete · " + k.split("/outpost/")[0]),
+    ...Object.entries(s.profile.quests).map(
+      ([key, q]) => key + " · " + q.index + "/8 · " + q.events.join(" → "),
+    ),
     ...Object.entries(s.logs)
       .reverse()
       .map(
@@ -520,6 +773,12 @@ function hud() {
       route.paused = !route.paused;
       hud();
     });
+    if (route.free)
+      a("Enter nearest system", () => {
+        const hit = nearest(c.xyz, route.pos, route.pos);
+        if (hit.distance > 0.28) return note("Move closer · within 0.28 pc");
+        enter(hit.star, s.reality);
+      });
     a("Cancel route", () => {
       route = null;
       chart = true;
@@ -561,8 +820,26 @@ function hud() {
     else if (alt > 55) a("Descend to surface", () => guide("down"));
     else a("Land here", land);
     if (!auto && alt < world.R * 2) a("Ascend to orbit", () => guide("orbit"));
+    if (
+      alt >= Math.max(500, 1000 - s.profile.skills.Reality * 100) &&
+      alt < 1000
+    )
+      a("Shift to " + "BCA"[s.reality], () => enter(w.id, (s.reality + 1) % 3));
     if (alt >= 1000) {
       a("Star chart", toggleChart);
+      a("Free cruise", () => {
+        const aim = cam.getWorldDirection(V());
+        route = {
+          free: true,
+          pos: coords(s.id).toArray(),
+          yaw: Math.atan2(aim.x, -aim.z),
+          pitch: Math.asin(aim.y),
+          velocity: 0,
+          paused: false,
+        };
+        keys.clear();
+        hud();
+      });
       a("Shift to " + "BCA"[s.reality], () => enter(w.id, (s.reality + 1) % 3));
     }
     if (!auto && alt < 1000) a("Face base", () => face(signal));
@@ -576,7 +853,7 @@ function hud() {
     const near = dist(n, park.n) < 8;
     if (near) a("Board ship", act);
     const d = dist(n, signal);
-    if (d < 6)
+    if (d < 6 && (!next(s.profile, region) || next(s.profile, region) === 8))
       a(
         !record()?.stage
           ? "Scan"
@@ -599,12 +876,26 @@ function hud() {
         hud();
         note("Field research archived");
       });
-    a("Face signal", () => face(signal));
-    a("Find ship", () => face(park.n));
+    a("Face signal", () => {
+      s.profile.routes[w.key] = "";
+      face(signal);
+      hud();
+    });
+    a("Find ship", () => {
+      s.profile.routes[w.key] = "ship";
+      face(park.n);
+      hud();
+    });
     a("Walk", null, "KeyW");
     a("Back", null, "KeyS");
   }
+  if (!chart && !route) {
+    if (destination()) a("Face route", () => face(course()));
+    else missionButtons(a);
+    fieldActions(a);
+  }
   a("Journal", journal);
+  a("Menu", () => screen.pause());
 }
 function ui() {
   const foot = status === "foot",
@@ -617,9 +908,13 @@ function ui() {
     !!route,
     auto,
     alt >= 1000,
+    alt >= Math.max(500, 1000 - s.profile.skills.Reality * 100),
     alt > 55,
     alt < world.R * 2,
     near < 8,
+    mission().distance <= reach(),
+    local()?.key,
+    destination() && dist(n, destination().field) < reach(),
     d < 6,
     dist(n, sitePos) < 5,
   ].join();
@@ -636,7 +931,9 @@ function ui() {
     : route
       ? "STELLAR TRANSIT"
       : foot
-        ? "ON FOOT"
+        ? swimming()
+          ? "SWIMMING"
+          : "ON FOOT"
         : !flying
           ? "LANDED"
           : alt > 1400
@@ -651,7 +948,12 @@ function ui() {
     (chart
       ? "100,000 stars"
       : route
-        ? Math.round(route.t * 100) + "%"
+        ? route.free
+          ? (route.range ?? 0).toFixed(3) +
+            " pc · " +
+            route.velocity.toFixed(2) +
+            " pc/s"
+          : Math.round(route.t * 100) + "%"
         : flying
           ? meters(alt) + " AGL · " + Math.round(moveSpeed) + " m/s"
           : foot
@@ -662,6 +964,22 @@ function ui() {
     " K · " +
     w.gravity.toFixed(2) +
     " g" +
+    "<br>Lv " +
+    s.profile.level +
+    " · " +
+    s.profile.xp +
+    " / " +
+    threshold(s.profile.level) +
+    " XP" +
+    (foot
+      ? "<br>Health " +
+        Math.ceil(s.profile.health) +
+        " · Sprint " +
+        Math.ceil(s.profile.stamina)
+      : "<br>Hull " +
+        s.profile.hull +
+        " · Energy " +
+        Math.ceil(s.profile.drive)) +
     (storage ? "" : "<br>Session only");
   $("objective").textContent = chart
     ? "STELLAR NAVIGATION"
@@ -684,25 +1002,75 @@ function ui() {
                 : alt <= 55
                   ? reason() || "LANDING AVAILABLE"
                   : "SURVEY SKIFF";
+  if (!chart && !route && (!flying || alt > 55 || !reason()))
+    $("objective").textContent = mission().title;
+  if (!chart && !route) {
+    const goal = course(),
+      dest = destination(),
+      bearing =
+        (Math.atan2(goal.dot(V().crossVectors(f, n)), goal.dot(f)) * 180) /
+        Math.PI;
+    if (dest || goal === park?.n)
+      $("objective").textContent =
+        (dest ? dest.name : "Parked ship") + " · " + meters(dist(n, goal));
+    if (flying && alt > 55 && $("objective").textContent.endsWith("m"))
+      $("objective").textContent += " ground range";
+    const nearby = local();
+    if (nearby && foot)
+      $("objective").textContent =
+        nearby.name + " · " + nearby.job + " · " + s.profile.funds + " credits";
+    if (dest && s.profile.contracts[dest.key] === 1)
+      $("objective").textContent =
+        dest.job + " · Field station " + meters(dist(n, dest.field));
+    if (dest && s.profile.contracts[dest.key] === 3)
+      $("objective").textContent =
+        "Return to " + dest.name + " · " + meters(dist(n, dest.point));
+    $("objective").textContent +=
+      " · " +
+      (Math.abs(bearing) < 2
+        ? "Ahead"
+        : (bearing < 0 ? "Left " : "Right ") +
+          Math.round(Math.abs(bearing)) +
+          "°");
+    $("stats").innerHTML +=
+      "<br>" +
+      ((Math.asin(n.y) * 180) / Math.PI).toFixed(3) +
+      "° / " +
+      ((Math.atan2(n.x, -n.z) * 180) / Math.PI).toFixed(3) +
+      "°";
+  }
+  if (foot) {
+    const h = s.profile.memory[region.key + "/hunter"],
+      guardian = s.profile.memory[region.key + "/warden"];
+    if (h?.near || guardian?.near)
+      $("stats").innerHTML +=
+        "<br>" +
+        (guardian?.near
+          ? "Guardian · " + guardian.action
+          : "Hunter · " + h.action);
+  }
   $("tip").textContent = chart
     ? "Select a star or enter its number · Drag to rotate · Scroll to zoom"
     : route
-      ? "Use Brake to pause flight or cancel to return."
+      ? route.free
+        ? "Drag to aim · W/S thrust · Shift boost · X brake · approach within 0.28 pc to enter"
+        : "A/D steer · Space/Ctrl drift · Shift accelerate · Brake to pause"
       : foot
-        ? "WASD to walk · Drag to look · E to interact · Space to jump · Shift to run"
+        ? swimming()
+          ? "WASD to swim · Shift to swim faster · Find ship for a return bearing"
+          : "WASD to walk · Drag to look · E to interact · Space to jump · Shift to run"
         : !flying
           ? "E to exit the spacecraft · Take off to fly again"
           : alt > 55
-            ? "Fly down with Ctrl or scroll · Space climbs · WASD steers · Drag to look"
+            ? "Drag to aim · W thrust · X brake · R level · Ctrl descend · M chart"
             : "Move to clear ground · E to land · Space climbs · Drag to steer";
   $("cross").textContent = foot ? "＋" : "";
   const mark = $("mark");
   mark.textContent = "";
   if (!chart && !route && alt < 360) {
-    let base = done() && !record().lab ? sitePos : signal;
+    let base = course();
     let p = world.pos(base, done() ? 5 : 4);
-    if (foot && near > 8 && park.n.dot(f) > base.dot(f) && park.n.dot(f) > 0)
-      p = world.pos(park.n, 4);
+
     p.project(cam);
     if (p.z < 1 && p.z > 0 && Math.abs(p.x) < 0.96 && Math.abs(p.y) < 0.83) {
       mark.textContent = "◇";
@@ -711,78 +1079,367 @@ function ui() {
     }
   }
 }
+function mission() {
+  const p = s.profile,
+    i = next(p, region);
+  if (p.echo) {
+    const key = p.echo.sample ? p.echo.origin : p.echo.destination;
+    if (key === region.key)
+      return {
+        title:
+          (p.echo.sample ? "Reconcile timelines" : "Record echo") +
+          " · " +
+          meters(dist(n, signal)),
+        i,
+        echo: true,
+      };
+    if (i === 8) {
+      const address = key.match(/\/S(\d+)\/P1\/R([012])/);
+      if (address)
+        return {
+          title:
+            "Echo · Visit star " +
+            (Number(address[1]) + 1) +
+            " · Reality " +
+            "ABC"[Number(address[2])],
+          i,
+        };
+    }
+  }
+  if (!i)
+    return { title: "The Forest Beneath the Signal · Accept transmission", i };
+  if (i === 8) {
+    if (p.echo)
+      return {
+        title:
+          "Echo · " +
+          (p.echo.sample ? "Return to " : "Survey ") +
+          (p.echo.sample ? p.echo.origin : p.echo.destination).split(
+            "/field",
+          )[0],
+        i,
+      };
+    return { title: "Survey complete · Explore another star", i };
+  }
+  const site = world.site(...region.stops[i - 1]);
+  const distance = dist(n, site);
+  return {
+    title: objective(region, i) + " · " + meters(distance),
+    i,
+    site,
+    distance,
+  };
+}
+function processAction(event) {
+  const p = s.profile,
+    m = mission(),
+    old = p.level;
+  if (m.i && (status !== "foot" || !m.site || m.distance > reach())) return;
+  if (m.i === 5 && event === "wait" && !p.memory[region.key + "/warden"]?.trust)
+    return note("Keep 5–10 m away for a few seconds to earn passage.");
+  if (!advanceQuest(p, region, m.i, event))
+    return note("Check the journal for your next action.");
+  s.profile.routes[w.key] = "";
+  if (m.i === 7) {
+    const rec = (s.logs[w.key] ??= { year: s.year });
+    rec.stage = 2;
+    rec.year = s.year;
+    rec.resolution = event;
+    rec.completedAt = s.elapsed;
+    traffic();
+  }
+  const report = [
+    "Signal found · locate the amber beacon below",
+    "The lab behind the beacon still has power.",
+    region.faction +
+      " keeper · Our canopy is failing. Scan the last spores west of the lab.",
+    "Wind-borne spores mark a migration line. Follow it over the ridge.",
+    "Give the guardian room to observe you, or offer peace.",
+    "The sentinel yields. Retrieve a seed from the luminous pod.",
+    "Return to the amber beacon and choose the habitat.",
+  ];
+  note(
+    "+" +
+      awards[m.i] +
+      " XP · " +
+      (p.level > old
+        ? "Level " + p.level + " · spend a point in Character"
+        : report[m.i] || mission().title),
+    6500,
+  );
+  chime();
+  hud();
+  save();
+}
+function reach() {
+  return (
+    6 +
+    Math.min(
+      6,
+      s.profile.skills.Exploration +
+        (next(s.profile, region) === 3
+          ? s.profile.skills.Biology +
+            (s.profile.background === "Ecologist" ? 2 : 0)
+          : 0) +
+        (s.profile.equipped === "Field scanner" ? 1 : 0) +
+        (s.profile.background === "Surveyor" ? 1 : 0),
+    )
+  );
+}
+function missionButtons(a) {
+  const p = s.profile,
+    m = mission(),
+    e = p.echo;
+  if (
+    status === "foot" &&
+    dist(n, signal) < 6 &&
+    e &&
+    ((e.destination === region.key && !e.sample) ||
+      (e.origin === region.key && e.sample))
+  )
+    a(e.sample ? "Reconcile timelines" : "Record echo", () => {
+      const msg = echo(p, region);
+      if (msg) {
+        note(msg);
+        hud();
+        save();
+        chime();
+      }
+    });
+  if (m.echo) {
+    a("Face objective", () => face(signal));
+    return;
+  }
+  if (!m.i) {
+    a("Accept transmission", () => processAction("accept"));
+    return;
+  }
+  if (m.site) {
+    a("Face objective", () => {
+      s.profile.routes[w.key] = "";
+      face(m.site);
+    });
+    if (status === "foot" && m.distance <= reach()) {
+      const ev = [
+        "accept",
+        "decode",
+        "speak",
+        "scan",
+        "track",
+        "wait",
+        "sample",
+        region.wet ? "restore" : "shelter",
+      ][m.i];
+      a(objective(region, m.i), () => processAction(ev));
+      if (m.i === 5) a("Offer peace", () => processAction("offer"));
+      if (m.i === 7)
+        a(region.wet ? "Create a sanctuary" : "Restore under glass", () =>
+          processAction(region.wet ? "shelter" : "restore"),
+        );
+    }
+  }
+}
+function recover() {
+  status = park ? "parked" : "flight";
+  if (park) {
+    n = park.n.clone();
+    f = park.f.clone();
+    alt = 0;
+  } else alt = Math.max(alt, 1000);
+  s.profile.health = 100;
+  s.profile.hull = 100;
+  velocity = bounce = roll = look = 0;
+  motion = [0, 0, 0];
+  route = null;
+  chart = false;
+  auto = "";
+  hud();
+  save();
+}
+function swimming() {
+  return status === "foot" && world.elevation(n) < -0.6;
+}
 function physics(dt) {
-  const foot = status === "foot";
   if (status === "parked") return;
-  const held = (k) => +keys.has(k);
-  const z = held("KeyW") + held("ArrowUp") - held("KeyS") - held("ArrowDown"),
-    x = held("KeyD") - held("KeyA");
+  const foot = status === "foot",
+    p = s.profile,
+    held = (k) => Number(keys.has(k)),
+    z = held("KeyW") + held("ArrowUp") - held("KeyS") - held("ArrowDown"),
+    x = held("KeyD") - held("KeyA"),
+    vertical = held("Space") - held("ControlLeft");
+  let dx = 0,
+    dz = 0,
+    dy = 0;
   f.applyAxisAngle(n, (held("ArrowLeft") - held("ArrowRight")) * 1.6 * dt);
   if (foot) {
     velocity -= 9.81 * w.gravity * dt;
     bounce = Math.max(0, bounce + velocity * dt);
     if (!bounce) velocity = 0;
-  } else {
-    const up = held("Space") - Math.max(held("ShiftLeft"), held("ControlLeft"));
-    if (up) manual();
-    const rate = Math.min(6800, 8 + alt * 1.02);
-    let demand = up * rate;
-    if (auto === "down") demand = -rate;
-    if (auto === "up" || auto === "orbit") demand = rate;
-    if (auto === "land") demand = -Math.min(19, 1.1 + alt * 0.78);
-    velocity += (demand - velocity) * (1 - Math.exp(-dt * 8));
-    alt = clamp(alt + dt * velocity, auto === "land" ? 0 : 2.6, world.R * 3.4);
-    if (auto === "down" && alt <= 15) {
-      alt = Math.min(alt, 14);
-      velocity = 0;
-      manual();
-      note("Hovering · choose Land here");
-    }
-    if (
-      (auto === "up" && alt > 25) ||
-      (auto === "orbit" && alt >= world.R * 2.12)
-    ) {
-      velocity = 0;
-      manual();
-    }
-    if (auto === "land" && alt <= 0.03) {
-      if (reason()) {
-        alt = 9;
-        manual();
-        note("Landing aborted · obstruction");
-        return;
-      }
-      alt = velocity = 0;
-      status = "parked";
-      park = { n: n.clone(), f: f.clone() };
-      auto = "";
-      look = 0;
-      hud();
-      save();
+    const fast = held("ShiftLeft") && p.stamina > 1 && (x || z);
+    p.stamina = clamp(p.stamina + dt * (fast ? -9 : 5), 0, 100);
+    const speed =
+      (swimming()
+        ? fast
+          ? 4.4
+          : 2.6
+        : (fast ? 11 : 5.6) * (p.equipped === "Trail boots" ? 1.25 : 1)) /
+      Math.max(1, Math.hypot(x, z));
+    dx = x * speed;
+    dz = z * speed;
+    if (w.temperature < 250 || w.temperature > 335)
+      p.health = Math.max(0, p.health - (dt * 0.05) / (1 + p.skills.Survival));
+    if (!p.health) {
+      recover();
+      note("Suit rescue · recovered at ship");
       return;
     }
-    if (!auto && alt < 16 && blocked(n, 3, alt)) alt += dt * 18;
+  } else {
+    if (vertical || x || z || held("KeyX")) manual();
+    const boost = held("ShiftLeft") && p.drive > 1;
+    p.drive = clamp(
+      p.drive + dt * (boost ? -8 : 4 + p.skills.Engineering),
+      0,
+      100,
+    );
+    if (auto) {
+      motion = [0, 0, 0];
+      const rate = Math.min(6800, 8 + alt * 1.02);
+      const demand =
+        auto === "land"
+          ? -Math.min(19, 1.1 + alt * 0.78)
+          : auto === "down"
+            ? -rate
+            : rate;
+      velocity += (demand - velocity) * (1 - Math.exp(-dt * 8));
+      alt = Math.max(0, alt + velocity * dt);
+      if (auto === "down" && alt <= 15) {
+        alt = 14;
+        look = 0;
+        velocity = 0;
+        manual();
+      }
+      if (
+        (auto === "up" && alt > 25) ||
+        (auto === "orbit" && alt >= world.R * 2.12)
+      ) {
+        velocity = 0;
+        manual();
+      }
+      if (auto === "land" && alt < 0.04) {
+        if (reason()) {
+          alt = 9;
+          manual();
+          note("Landing aborted · " + reason());
+          return;
+        }
+        alt = velocity = roll = look = 0;
+        status = "parked";
+        park = { n: n.clone(), f: f.clone() };
+        auto = "";
+        hud();
+        save();
+      }
+      return;
+    }
+    roll += (held("KeyQ") - held("KeyE")) * dt * 1.6;
+    if (settings.assist === "Stabilize") roll *= Math.exp(-dt * 2);
+    if (held("KeyR")) roll = look = 0;
+    const rate =
+      Math.min(4800, 18 + alt * 0.72) *
+      (boost ? 1.8 : 1) *
+      (1 +
+        Math.min(
+          1,
+          p.skills.Piloting * 0.08 + (p.background === "Pilot" ? 0.1 : 0),
+        ));
+    motion = drift(
+      motion,
+      look,
+      roll,
+      z,
+      x,
+      0,
+      rate,
+      dt,
+      w.pressure * Math.exp(-alt / 900),
+      held("KeyX"),
+    );
+    if (vertical && !held("KeyX"))
+      motion[2] +=
+        vertical *
+        rate *
+        (1 - Math.exp(-dt * (3 + w.pressure * Math.exp(-alt / 900))));
+    [dx, dz, dy] = motion;
   }
-  const speed = foot
-    ? held("ShiftLeft")
-      ? 11
-      : 5.6
-    : Math.min(2900, (24 + alt * 0.67) / (0.78 + w.pressure * 0.22));
-  moveSpeed = Math.hypot(x, z) ? speed : Math.abs(velocity);
-  if ((!x && !z) || auto === "land") return;
-  const norm = (dt * speed) / Math.max(1, Math.hypot(z, x)),
-    a = n.clone(),
-    b = f.clone();
-  advance(a, b, x * norm, z * norm, world.R + world.ground(n) + alt);
-  if (
-    foot &&
-    (dist(a, park.n) < 4.35 ||
-      Math.abs(world.ground(a) - world.ground(n)) > norm * 1.2 + 0.1)
-  )
-    return;
-  if (alt < 20 && blocked(a, foot ? 0.36 : 3, alt)) return;
-  n = a;
-  f = b;
+  const length = Math.hypot(dx, dz, dy) * dt;
+  const parts = Math.max(
+    1,
+    Math.ceil(length / (alt < 100 ? 1 : Math.max(2, alt * 0.05))),
+  );
+  const sub = dt / parts;
+  moveSpeed = length / dt;
+  for (let i = 0; i < parts; i++) {
+    const a = n.clone(),
+      b = f.clone(),
+      ground = world.ground(n);
+    advance(a, b, dx * sub, dz * sub, world.R + ground + alt);
+    const rise = world.ground(a) - ground;
+    const clearance = foot ? 0 : alt + dy * sub - rise;
+    if (foot && length > 0 && blocked(a, 0.36, 0)) {
+      // Slide along a contact while keeping heading. Never skip slope or ship checks.
+      const step = Math.hypot(dx, dz) * sub;
+      for (const angle of [0.38, -0.38, 0.85, -0.85, 1.27, -1.27]) {
+        const test = n.clone(),
+          heading = f.clone();
+        advance(
+          test,
+          heading,
+          (dx * Math.cos(angle) + dz * Math.sin(angle)) * sub,
+          (dz * Math.cos(angle) - dx * Math.sin(angle)) * sub,
+          world.R + ground,
+        );
+        if (
+          !blocked(test, 0.36, 0) &&
+          dist(test, park.n) >= 4.35 &&
+          Math.abs(world.ground(test) - ground) < step * 1.2 + 0.1
+        ) {
+          n = test;
+          f = heading;
+          return;
+        }
+      }
+    }
+    if (
+      (foot &&
+        (dist(a, park.n) < 4.35 ||
+          Math.abs(rise) > Math.hypot(dx, dz) * sub * 1.2 + 0.1)) ||
+      (clearance < 20 && blocked(a, foot ? 0.36 : 2.4, clearance))
+    ) {
+      moveSpeed = 0;
+      motion = [0, 0, 0];
+      note("Path blocked · turn or climb", 550);
+      return;
+    }
+    if (!foot) {
+      if (clearance < 2) {
+        if (dy < -18) p.hull = Math.max(0, p.hull - 8);
+        if (!p.hull) {
+          recover();
+          note("Emergency orbit recovery");
+          return;
+        }
+        motion[2] = 0;
+        if (rise > 1) {
+          motion = [0, 0, 0];
+          note("Terrain ahead · pull up", 700);
+          return;
+        }
+      }
+      alt = clamp(clearance, 2, 70000);
+    }
+    n = a;
+    f = b;
+  }
 }
 function camera() {
   const up = n,
@@ -793,13 +1450,23 @@ function camera() {
     0,
     1,
   );
-  const pitch = clamp(look - (foot ? 0 : 0.26 + downward * 1.305), -1.57, 1.27);
+  const pitch = status === "flight" && auto ? -0.26 - downward * 1.28 : look;
   const aim = f
     .clone()
     .multiplyScalar(Math.cos(pitch))
     .addScaledVector(up, Math.sin(pitch));
   cam.up.copy(up);
-  cam.position.copy(base).addScaledVector(up, foot ? 1.75 + bounce : 2.6);
+  if (status === "flight") cam.up.applyAxisAngle(aim, roll);
+  cam.position
+    .copy(base)
+    .addScaledVector(
+      up,
+      foot
+        ? swimming()
+          ? 0.76 + 0.08 * Math.sin(s.elapsed * 3)
+          : 1.75 + bounce
+        : 2.6,
+    );
   if (!foot)
     cam.position
       .addScaledVector(aim, -19 - 14 * downward)
@@ -815,8 +1482,13 @@ function camera() {
   const p = park || { n, f };
   skiff.position.copy(world.pos(p.n, alt));
   skiff.quaternion.setFromRotationMatrix(basis(p.n, p.f));
+  if (status === "flight") {
+    skiff.rotateX(pitch);
+    skiff.rotateZ(-roll);
+  }
   const atmosphere = clamp(1 - alt / 2400, 0, 1),
     t = s.elapsed;
+  water.material.normalMap.offset.y = (t * 0.009) % 1;
   sun.position
     .set(-0.6, Math.cos(t / 440), Math.sin(t / 440) + 0.4)
     .normalize();
@@ -849,9 +1521,34 @@ let last = performance.now();
 function tick(now) {
   const dt = clamp((now - last) / 1000, 0, 0.25);
   last = now;
-  if (!opening && !paused && !document.hidden) {
+  if (!running && !opening && !document.hidden) {
+    planet.visible =
+      skiff.visible =
+      sky.visible =
+      skyLight.visible =
+      moon.visible =
+      halo.visible =
+        false;
+    map.visible = true;
+    scene.fog = null;
+    scene.background = space;
+    cam.position.set(
+      64 * Math.cos(now * 0.00004),
+      31,
+      64 * Math.sin(now * 0.00004),
+    );
+    cam.up.set(0, 1, 0);
+    cam.lookAt(0, 0, 0);
+    renderer.render(scene, cam);
+  }
+  if (running && !opening && !paused && !document.hidden) {
     s.elapsed += dt;
     const navigating = !!route || chart;
+    const clip = route?.free ? 0.0005 : 0.08;
+    if (cam.near !== clip) {
+      cam.near = clip;
+      cam.updateProjectionMatrix();
+    }
     map.visible = navigating;
     planet.visible =
       skiff.visible =
@@ -875,10 +1572,62 @@ function tick(now) {
         halo.position.copy(coords(target));
         halo.quaternion.copy(cam.quaternion);
         halo.scale.setScalar(1.6 * zoom);
+      } else if (route.free) {
+        const held = (k) => Number(keys.has(k));
+        const before = route.pos.slice();
+        freeStep(
+          route,
+          dt,
+          (held("ArrowRight") - held("ArrowLeft")) * dt,
+          (held("ArrowUp") - held("ArrowDown")) * dt,
+          held("KeyW") - held("KeyS"),
+          held("KeyD") - held("KeyA"),
+          held("Space") - held("ControlLeft"),
+          held("ShiftLeft"),
+          held("KeyX"),
+        );
+        const hit = nearest(c.xyz, before, route.pos);
+        if (hit.star !== s.id && hit.distance < 0.028 && !route.paused) {
+          route.paused = true;
+          route.velocity = 0;
+          route.pos = coords(hit.star).toArray();
+          note("Star approach · manual brake");
+          hud();
+        }
+        const near = nearest(c.xyz, route.pos, route.pos);
+        target = near.star;
+        route.range = near.distance;
+        cam.position.fromArray(route.pos);
+        cam.lookAt(
+          cam.position
+            .clone()
+            .add(
+              V(
+                Math.sin(route.yaw) * Math.cos(route.pitch),
+                Math.sin(route.pitch),
+                -Math.cos(route.yaw) * Math.cos(route.pitch),
+              ),
+            ),
+        );
       } else {
-        if (!route.paused)
-          route.t = Math.min(1, route.t + dt / (3 + route.length * 0.06));
+        const held = (k) => Number(keys.has(k));
+        cruise(
+          route,
+          dt,
+          held("KeyD") - held("KeyA"),
+          held("Space") - held("ControlLeft"),
+          held("ShiftLeft"),
+          held("KeyX"),
+        );
         cam.position.lerpVectors(route.origin, route.end, route.t * 0.999);
+        const along = route.end.clone().sub(route.origin).normalize();
+        const lateral = V()
+          .crossVectors(along, V(0, 1, 0))
+          .normalize();
+        const spread = Math.sin(route.t * Math.PI) * route.length * 0.23;
+        cam.position
+          .addScaledVector(lateral, spread * route.x)
+          .addScaledVector(V().crossVectors(lateral, along), spread * route.y);
         cam.lookAt(route.end);
         if (route.t === 1) {
           route = null;
@@ -896,7 +1645,7 @@ function tick(now) {
       }
       terrain.update(n, alt);
       camera();
-      outpost.animate(s.elapsed, cam.position);
+      outpost.animate(s.elapsed, world.pos(n, alt));
     }
     if (!opening) {
       cam.updateMatrixWorld();
@@ -915,15 +1664,23 @@ canvas.onpointerdown = (e) => {
   canvas.setPointerCapture(e.pointerId);
 };
 canvas.onpointermove = (e) => {
-  if (!drag || opening || route) return;
+  if (!drag || opening || (route && !route.free) || paused) return;
   const dx = e.clientX - drag[0],
     dy = e.clientY - drag[1];
-  if (chart) {
+  if (route?.free) {
+    freeStep(route, 0, dx * 0.005, -dy * 0.005, 0, 0, 0, false, false);
+  } else if (chart) {
     rotation -= dx * 0.006;
     incline = clamp(incline + dy * 0.005, -1.5, 1.5);
   } else if (status !== "parked") {
-    f.applyAxisAngle(n, -dx * 0.005);
-    look = clamp(look - dy * 0.005, -1.38, 1.52);
+    const gain =
+      settings.sensitivity === "Low"
+        ? 0.55
+        : settings.sensitivity === "High"
+          ? 1.7
+          : 1;
+    f.applyAxisAngle(n, -dx * 0.005 * gain);
+    look = clamp(look - dy * 0.005 * gain, -1.56, 1.56);
   }
   drag[0] = e.clientX;
   drag[1] = e.clientY;
@@ -966,12 +1723,43 @@ window.onkeydown = (e) => {
   if (["Space", "ArrowUp", "ArrowDown"].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   keys.add(e.code);
-  if (e.code === "KeyM") toggleChart();
+  if (e.code === "Escape") {
+    screen.pause();
+    return;
+  }
+  if (e.code === "KeyI") {
+    screen.gear();
+    return;
+  }
+  if (e.code === "KeyJ") {
+    journal();
+    return;
+  }
+  if (e.code === "KeyM" && !route) {
+    if (status === "foot" || alt < 1000) locations();
+    else toggleChart();
+    return;
+  }
   if (route || chart) return;
   if (e.code === "KeyE") act();
-  if (e.code === "KeyF") scan();
-  if (e.code === "Escape") manual();
-  if (e.code === "Space" && status === "foot" && bounce === 0) velocity = 5.7;
+  if (e.code === "KeyF") {
+    const labels = [
+      "Record echo",
+      "Reconcile timelines",
+      "Meet surveyor",
+      "Report findings",
+      destination()?.job,
+      objective(region, mission().i),
+    ];
+    const b = [...$("actions").children].find((el) =>
+      labels.includes(el.textContent),
+    );
+    if (b) b.click();
+    else act();
+  }
+
+  if (e.code === "Space" && status === "foot" && !swimming() && bounce === 0)
+    velocity = 5.7;
 };
 window.onkeyup = (e) => keys.delete(e.code);
 window.onblur = () => {
@@ -979,8 +1767,45 @@ window.onblur = () => {
   drag = null;
   save();
 };
-enter(s.id, s.reality, true)
-  .then(() => requestAnimationFrame(tick))
-  .catch((e) => {
-    $("note").textContent = "Unable to load planet · " + e.message;
-  });
+async function start(state) {
+  running = false;
+  keys.clear();
+  drag = null;
+  prev = "";
+  s = state;
+  c = catalog(s.seed);
+  engine = createFactoryService(expedition(c));
+  map.children[0].geometry.attributes.position.array.set(c.xyz);
+  map.children[0].geometry.attributes.position.needsUpdate = true;
+  try {
+    await enter(s.id, s.reality, true);
+  } finally {
+    opening = false;
+  }
+  running = true;
+  storage = screen.ready;
+  save();
+}
+shell({
+  start,
+  settings,
+  checkpoint: save,
+  recover,
+  objective: () => mission().title,
+  freeze(title = false) {
+    if (title) running = false;
+    paused = true;
+    keys.clear();
+    drag = null;
+  },
+  resume() {
+    paused = false;
+    last = performance.now();
+  },
+})
+  .then((view) => {
+    screen = view;
+    requestAnimationFrame(tick);
+    return screen.home();
+  })
+  .catch((e) => note(e.message, 60000));

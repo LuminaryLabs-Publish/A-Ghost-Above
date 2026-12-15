@@ -2,12 +2,22 @@
 
 [Play on GitHub Pages](https://luminarylabs-publish.github.io/A-Ghost-Above/)
 
-Start over Rust 002714 on a clean profile. Descend to surface follows the current radial approach and brakes into hover. For manual descent hold Ctrl or left Shift. Space climbs. Use WASD to steer and drag to look. Stop or override the approach to adjust your course.
+Choose **New game**, enter a universe seed, pick a background and choose one of four save slots. The initial expedition begins above Rust 002714. **Continue** resumes your most recent save. **Load game** lists checkpoints. Use **Menu** to save, change settings, manage equipment, return to your ship or leave for the title screen. Saves belong to this browser and origin. Export a copy before clearing site data.
 
-Choose Land here over clear level ground. After touchdown choose Exit ship. Walk with WASD, run with Shift, jump with Space and use E to interact. Face signal points you at the beacon. Walk to within six metres, scan it and restore the site. Visit the lab beyond it. Find ship aims you back toward your landing position. Board within eight metres, then take off. The navigation chart and reality shift become available above one kilometre.
+## Your first expedition
 
-Automatic local saves use this browser profile and origin. First Light logs and cargo migrate on first use. Each world is a compact stylized sphere. Flight follows local terrain with altitude assistance. Interstellar paths use accelerated navigation.
+1. Accept the transmission. Choose **Descend to surface** for a guided approach or hold Ctrl to descend manually. Space climbs, WASD moves, Shift boosts, X brakes and R levels the ship. Drag to steer. Manual input cancels guidance.
+2. Below 55 metres, choose **Land here** on clear level ground and **Exit ship** after touchdown. Walk with WASD, run with Shift, jump with Space and use E or the named interaction. **Face objective** aims toward the next task.
+3. Decode the beacon, speak with the keeper and follow the biological trail. Watch how the guardian reacts as you approach. Retrieve a sample, then choose how the habitat will change. Level two takes 1,000 XP. Later levels compound by 15 percent, rounded to the nearest whole point. Spend points in **Character & inventory**.
+4. Choose **Routes** to explore other settlements. Approach the centre of the landing ring above the rooftops. Meet a surveyor, visit the marked field station and return to report your findings. Spend local credits on supplies.
+5. **Find ship** sets a bearing to your parked craft. Board within eight metres, take off and climb above one kilometre. M opens the star chart. Select a destination or choose **Free cruise** to steer yourself. Follow the echo to the same star in a different reality and return to reconcile the timelines.
+
+The worlds are compact stylized spheres. Long voyages use compressed stellar distances. The original beacon survey is still available before accepting a campaign.
 
 ## Rebuild
 
 Use the sibling Engine and Kits revisions in .github/workflows/deploy.yml. In a disposable Kits checkout copy integration/continuum.js to ../NexusFactory-Kits/src/continuum.js. Run npm ci, npm test and npm run build in the game checkout with Node 22. The generated index.html embeds game assets and scripts. The journey test expects Python Playwright and BROWSER_PATH pointing to a WebGL2-capable Chromium executable. Run python tests/journey.py index.html. Only index.html and the Three.js license go into the Pages artifact.
+
+## Play evidence
+
+Run `python tests/campaign.py index.html evidence/campaign` for the quest regression. For supervised exploration use `python -u tests/expedition_player.py index.html evidence/flight01` and enter JSON arrays of player goals on stdin. The harness samples only the visible HUD and controls, records input decisions and captures screenshots. Each direct key hold lasts up to eight seconds. Menu time, waits, unchanged observations and generated regression checks do not count toward active play. Review the log and images for ineffective movement before accepting a session.

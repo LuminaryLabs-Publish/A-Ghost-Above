@@ -12,7 +12,7 @@ export function restore(json) {
   const s = JSON.parse(json);
   if (
     s.schema !== schema ||
-    s.seed !== initial().seed ||
+    !(typeof s.seed === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(s.seed)) ||
     !Number.isInteger(s.id) ||
     s.id < 0 ||
     s.id >= 100000 ||
@@ -23,7 +23,9 @@ export function restore(json) {
     Object.getPrototypeOf(s.logs) !== Object.prototype
   )
     throw Error("Unsupported save");
-  const valid = (k) => /^Aster-17\/S\d{1,5}\/P1\/R[012]$/.test(k);
+  const valid = (k) =>
+    k.startsWith(s.seed + "/") &&
+    /^[A-Za-z0-9_-]+\/S\d{1,5}\/P1\/R[012]$/.test(k);
   for (const [key, l] of Object.entries(s.logs))
     if (
       !valid(key) ||

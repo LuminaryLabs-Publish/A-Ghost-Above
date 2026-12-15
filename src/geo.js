@@ -44,7 +44,22 @@ export function noise(x, y, z, seed = 0) {
 export function globe(w) {
   const R = 5200 + Math.round(w.radius * 2400),
     seed = Math.imul(1 + w.id, 1429591);
+  // Grade the actual marked pads and field stations, with a smooth shoulder.
+  // Registration follows site selection so it never changes the seeded roster.
+  let pads = [];
+  function grade(sites) {
+    pads = sites.map((d) => ({ point: d.point, height: terrain(d.point) }));
+  }
   function elevation(n) {
+    for (const pad of pads) {
+      const d2 = pad.point.distanceToSquared(n) * R * R;
+      if (d2 >= 10000) continue;
+      if (d2 <= 40 * 40) return pad.height;
+      return mix(pad.height, terrain(n), smooth((Math.sqrt(d2) - 40) / 60));
+    }
+    return terrain(n);
+  }
+  function terrain(n) {
     const { x, y, z } = n;
     const N = (f) => noise(x * f, y * f, z * f, seed) - 0.5;
     const land =
@@ -94,7 +109,7 @@ export function globe(w) {
     }
     return "";
   }
-  return { R, seed, elevation, ground, pos, site, safe };
+  return { R, seed, elevation, ground, pos, site, safe, grade };
 }
 // Parallel transport through the poles without a longitude discontinuity.
 export function advance(n, forward, x, z, radius) {

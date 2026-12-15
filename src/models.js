@@ -1,6 +1,10 @@
 import * as T from "three";
 import { V, rand } from "./geo.js";
-import { grove, tick, treeArtifact } from "kits/ecology.js";
+import {
+  grove,
+  tick,
+  treeArtifact,
+} from "../../NexusFactory-Kits/src/ecology.js";
 export function solid(parent, g, color, x = 0, y = 0, z = 0, lit = true) {
   const m = new T.Mesh(
     g,
@@ -62,7 +66,7 @@ export function ship() {
   box(g, dark, 0, 0.51, 3.17, 1.35, 0.14, 2.35).rotation.x = 0.39;
   return g;
 }
-export function station(group, w, world, s) {
+export function station(group, w, world, s, region, engine) {
   const { site, pos } = world,
     blocks = [],
     creatures = [],
@@ -134,15 +138,16 @@ export function station(group, w, world, s) {
       box(lab, dark, x, 2, z, 0.45, 4, 0.45);
       blocks.push([x, z - 40, 0.36]);
     }
+    if (x < 0) continue; // Leave the trail-facing side open.
     box(lab, ivory, x, 1.2, 0, 0.24, 2.4, 8);
     for (let z = -3; z <= 3; z++) blocks.push([x, z - 40, 0.5]);
   }
   box(lab, ivory, 0, 4, 0, 11, 0.42, 9);
   box(lab, gold, 0, 3.74, 4.4, 10, 0.35, 0.3);
-  box(lab, dark, 0, 0.6, -2, 5, 1.2, 1.3);
-  box(lab, glass, 0, 1.8, -2.35, 3.8, 1.3, 0.2);
-  for (let x = -2; x <= 2; x++) blocks.push([x, -42, 0.8]);
-  if (wet) {
+  box(lab, dark, 2, 0.6, -2, 5, 1.2, 1.3);
+  box(lab, glass, 2, 1.8, -2.35, 3.8, 1.3, 0.2);
+  for (let x = 0; x <= 4; x++) blocks.push([x, -42, 0.8]);
+  if (wet || s.logs[w.key]?.resolution === "restore") {
     const age = Math.min(63, 19 + Math.floor(s.elapsed / 45));
     const trees = tick(grove(w.key, 7), {
       steps: age,
@@ -176,7 +181,11 @@ export function station(group, w, world, s) {
         );
       }
     }
-    for (let i = 0; i < Math.min(9, Math.floor(w.herd)); i++) {
+    for (
+      let i = 0;
+      i < Math.min(9, Math.floor(w.herd) + (restored ? 3 : 0));
+      i++
+    ) {
       const g = anchor(0, 0);
       orb(g, 0xc28f62, 0, 0.93, 0, 0.48, 0.5, 0.93);
       orb(g, 0x523c35, 0, 1.43, -0.73, 0.32, 0.4, 0.49);
@@ -189,6 +198,14 @@ export function station(group, w, world, s) {
       creatures.push(g);
     }
   }
+  if (s.logs[w.key]?.resolution === "shelter") {
+    const building = anchor(7, -31);
+    for (const x of [-2, 2])
+      for (const z of [-2, 2]) box(building, gold, x, 1.4, z, 0.18, 2.8, 0.18);
+    box(building, ivory, 0, 2.9, 0, 5, 0.2, 5);
+    for (let i = -1; i <= 1; i++)
+      orb(building, 0x5ddc98, i, 1, 0, 0.45, 0.95, 0.45);
+  }
   if (restored) {
     const g = anchor(4, -21);
     box(g, ivory, 0, 0.78, 0, 0.4, 1.6, 0.4);
@@ -199,6 +216,128 @@ export function station(group, w, world, s) {
     box(g, 0x63412f, 0, 1, 0, 0.22, 2, 0.22);
     orb(g, 0xc66cf2, 0, 2, 0, 1.25, 1, 1.25);
   }
+  const memory = s.profile.memory,
+    actors = [];
+  function inhabit(role, g, x, z, index = "") {
+    const id = region.key + "/" + role + index;
+    const state = (memory[id] ??= { x, z, trust: false });
+    actors.push({ id, g, role, state, x, z, phase: actors.length });
+  }
+  creatures.forEach((g, i) => inhabit("grazer", g, 16 + i * 1.2, 19, i));
+  for (const role of region.inhabitants) {
+    if (role === "grazer") continue;
+    const [x, z] =
+      region.stops[role === "keeper" ? 1 : role === "warden" ? 4 : 3];
+    const g = anchor(x, z);
+    if (role === "keeper") {
+      box(g, ivory, 1, 1, 0, 0.68, 1.65, 0.65);
+      orb(g, glass, 1, 2, 0, 0.46, 0.46, 0.46);
+      box(g, gold, 1, 1.44, 0, 0.84, 0.17, 0.8);
+    } else if (role === "warden") {
+      solid(g, new T.OctahedronGeometry(1.2), glass, 0, 2.6, 0);
+      for (const side of [-1, 1])
+        box(g, gold, side * 1.25, 2.6, 0, 1, 0.12, 0.38);
+    } else {
+      orb(g, dark, 0, 0.9, 0, 0.69, 0.74, 1.5);
+      for (const side of [-1, 1])
+        for (const a of [-1, 0, 1])
+          box(g, gold, side * 0.55, 0.6, a, 0.12, 1.3, 0.15);
+    }
+    inhabit(role, g, x, z);
+  }
+  for (const [i, [x, z]] of region.stops.entries()) {
+    if (i < 2 || i === 6) continue;
+    const g = anchor(x, z);
+    solid(
+      g,
+      new T.OctahedronGeometry(0.44),
+      i === 5 ? 0x80fdb3 : gold,
+      0,
+      1.9,
+      0,
+      false,
+    );
+    box(g, dark, 0, 0.75, 0, 0.1, 1.5, 0.1);
+  }
+  const source = engine.open("frontierAgent");
+  for (const actor of actors) actor.brain = source.fork();
+  let busy = false,
+    last = -1;
+  function update(t, player) {
+    if (
+      busy ||
+      t - last < 0.45 ||
+      player.distanceTo(signal.getWorldPosition(V())) > 520
+    )
+      return;
+    last = t;
+    busy = true;
+    Promise.all(
+      actors.map(async (a) => {
+        const p = a.state,
+          range = player.distanceTo(pos(site(p.x, p.z)));
+        const trusted =
+          p.trust || (s.profile.quests[region.key]?.index || 0) > 5;
+        const { outputs } = await a.brain.produce({
+          role: a.role,
+          state: p,
+          sense: {
+            range,
+            permit: trusted,
+            hungry: Math.floor(t / 19 + a.phase) % 3 === 0,
+            storm: w.pressure > 1.2 && Math.floor(t / 66) % 4 === 3,
+          },
+        });
+        if (memory[a.id] !== p || !village.parent) return;
+        Object.assign(p, outputs.state);
+        if (a.role === "warden" && range >= 4 && range < 11) {
+          p.patience = (p.patience || 0) + 1;
+          if (p.patience >= Math.max(2, 7 - s.profile.skills.Diplomacy))
+            p.trust = true;
+        }
+        if (p.action === "pursue" && range < 3)
+          s.profile.health = Math.max(
+            0,
+            s.profile.health -
+              (s.profile.difficulty === "Story"
+                ? 1
+                : s.profile.difficulty === "Frontier"
+                  ? 6
+                  : 3),
+          );
+        if (a.role === "warden" || a.role === "keeper") return;
+        const theta = t * 0.37 + a.phase,
+          u = p.x - player.x,
+          v = p.z - player.z,
+          dist = Math.hypot(u, v) || 1;
+        const fleeing = p.action === "flee",
+          chasing = p.action === "pursue";
+        const tx = fleeing
+          ? p.x + (u * 4) / dist
+          : chasing
+            ? player.x
+            : a.x + Math.cos(theta) * (p.action === "forage" ? 4 : 9);
+        const tz = fleeing
+          ? p.z + (v * 4) / dist
+          : chasing
+            ? player.z
+            : a.z + Math.sin(theta) * 6;
+        const speed = fleeing ? 0.7 : 0.32;
+        const x =
+          a.x + Math.max(-22, Math.min(22, p.x + (tx - p.x) * speed - a.x));
+        const z =
+          a.z + Math.max(-22, Math.min(22, p.z + (tz - p.z) * speed - a.z));
+        if (world.elevation(site(x, z)) > 0) {
+          p.x = x;
+          p.z = z;
+        }
+      }),
+    )
+      .catch((e) => console.error("Frontier decision", e))
+      .finally(() => {
+        busy = false;
+      });
+  }
   const obstacles = blocks.map(([x, z, r]) => [site(x, z), r]);
   return {
     village,
@@ -208,15 +347,16 @@ export function station(group, w, world, s) {
     },
     animate(t, player) {
       signal.children[2].rotation.y = t;
-      creatures.forEach((g, i) => {
-        const a = t * 0.12 + 2 * i,
-          x = 17 * Math.cos(a),
-          z = 22 + 8 * Math.sin(a);
-        g.position.copy(pos(site(x, z)));
-        g.rotation.y = a + Math.PI / 2;
-        g.position.y += 0.08 * Math.sin(t * 5 + i);
-        if (g.position.distanceTo(player) < 5) g.rotation.y += Math.PI;
-      });
+      update(t, player);
+      for (const a of actors) {
+        const target = pos(site(a.state.x, a.state.z)),
+          delta = target.clone().sub(a.g.position);
+        a.g.position.lerp(target, 0.1);
+        if (delta.lengthSq() > 0.001)
+          a.g.rotation.y = Math.atan2(delta.x, delta.z);
+        if (a.role === "warden")
+          a.g.rotation.y = t * (a.state.action === "warn" ? 3 : 0.3);
+      }
     },
   };
 }

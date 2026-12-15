@@ -22,13 +22,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: LuminaryLabs-Dev/NexusEngine
-          ref: 317959956c44065da243bb022868303543f96635
+          ref: 6ad6b7a4b24160f91b5feb1cdff0a5218aab5c87
           path: NexusEngine
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: LuminaryLabs-Dev/NexusFactory-Kits
-          ref: e07f5aca68e234b70889d978505c0098e14a207a
+          ref: e2ed81c942c4d6aecab4a8eee61dafc5f54d60a7
           path: NexusFactory-Kits
           persist-credentials: false
       - uses: actions/setup-node@v4

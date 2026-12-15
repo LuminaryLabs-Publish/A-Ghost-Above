@@ -1,3 +1,4 @@
+import { regionKit,behaviorKit,behaviorProducer } from "./frontier.js";
 import { createSeededRandom } from "./foundation/random.js";
 import { planet, climate } from "./atlas.js";
 export const count = 100000;
@@ -135,9 +136,9 @@ export function expedition(c) {
   const producer = {
     kind: "producer",
     id: "expedition",
-    version: "1",
+    version: "2",
     inputs: climateKit.inputs,
-    outputs: climateKit.outputs,
+    outputs: {world:"object",region:"object"},
     steps: [
       {
         id: "sample",
@@ -145,8 +146,9 @@ export function expedition(c) {
         version: "1",
         bind: { id: "input.id", reality: "input.reality" },
       },
+      {id:"sites",use:regionKit.id,version:"1",bind:{world:"sample.world"}},
     ],
-    publish: { world: "sample.world" },
+    publish: { world: "sample.world",region:"sites.region" },
   };
-  return (id) => ({ survey: climateKit, expedition: producer })[id];
+  return (id) => ({ survey: climateKit, expedition: producer,frontierRegion:regionKit,frontierSense:behaviorKit,frontierAgent:behaviorProducer })[id];
 }

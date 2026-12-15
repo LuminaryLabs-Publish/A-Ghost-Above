@@ -12,6 +12,7 @@ export function dispose(root) {
   for (const g of geometry) g.dispose();
   for (const m of materials) {
     m.map?.dispose();
+    m.normalMap?.dispose();
     m.dispose();
   }
   root.clear();
@@ -107,7 +108,20 @@ export function landscape(group, world, w) {
       const random = (k) => rand(x * 256, y * 256, i * 31 + k, seed + face);
       const n = cube(face, x + size * random(1), y + size * random(2)),
         h = elevation(n);
-      if (h < 2 || h > 370 || (n.y > 0.99 && Math.hypot(n.x, n.z) * R < 58))
+      if (
+        world.districts?.some(
+          (d) => n.distanceToSquared(d.point) * R * R < 42 * 42,
+        ) ||
+        h < 2 ||
+        h > 370 ||
+        (n.y > 0.99 &&
+          (Math.hypot(n.x, n.z) * R < 58 ||
+            (n.x * R > -70 &&
+              n.x * R < 8 &&
+              n.z * R < 0 &&
+              n.z * R > -230 &&
+              Math.abs(n.x * R - n.z * R * 0.27) < 8)))
+      )
         continue;
       if (random(4) > (climate ? 0.36 + w.suitability * 0.54 : 0.22)) continue;
       const r = climate
