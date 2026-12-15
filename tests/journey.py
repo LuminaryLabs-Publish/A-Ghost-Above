@@ -22,7 +22,7 @@ with sync_playwright() as pw:
  p.goto(url)
  pathlib.Path("evidence").mkdir(exist_ok=True)
  def snap(name):
-  p.wait_for_timeout(400);print(name,p.locator('body').inner_text()[:350]);p.screenshot(path='evidence/'+name+'.jpg')
+  p.wait_for_timeout(400);print(name,p.locator('body').inner_text()[:350]);p.screenshot(type="jpeg",path='evidence/'+name+'.jpg')
  def btn(name):return p.get_by_role("button",name=name,exact=True)
  def until(name):btn(name).wait_for()
  def click(name):btn(name).click()

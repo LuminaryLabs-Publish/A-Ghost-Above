@@ -47,7 +47,7 @@ class Pilot:
           }""")
     def shot(self,why):
         self.frame+=1;file=f'{self.frame:05d}.jpg'
-        self.p.screenshot(path=self.folder/file,quality=68)
+        self.p.screenshot(type="jpeg",path=self.folder/file,quality=68)
         self.last=time.monotonic()
         self.emit(kind="image",image=file,label=why)
     def record(self,why,action,before,dt=0):

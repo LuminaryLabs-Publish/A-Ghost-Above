@@ -14,7 +14,7 @@ with sync_playwright() as pw:
  p.on('pageerror',lambda e:(print('ERROR',e),errors.append(str(e))))
  p.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
  p.set_default_timeout(45000)
- def snap(n):p.screenshot(path=str(root/(n+'.jpg')),quality=79)
+ def snap(n):p.screenshot(type="jpeg",path=str(root/(n+'.jpg')),quality=79)
  def btn(n):return p.get_by_role('button',name=n,exact=True)
  def wait(n):btn(n).wait_for()
  def action(n):
