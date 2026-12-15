@@ -207,7 +207,10 @@
       #actions button:only-child{border-color:#e8cd93}
       #stats{pointer-events:none}
       @media(max-height:540px){#panel.home h2{font-size:38px}#panel.home{max-height:96vh;padding:15px 24px}#panel.home button{padding:7px 10px}}
-    </style>
+    body:has(#journey[open]) :is(header,aside,footer,#nav,#note,#mark,#cross){visibility:hidden}
+#journey::backdrop{background:linear-gradient(to right,#080d1555,transparent)}
+@media(min-width:850px){#journey{margin:auto 3% auto auto;width:38vw!important}}
+</style>
   </head>
   <body>
     <header>

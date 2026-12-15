@@ -23,7 +23,7 @@ export function landscape(group, world, w) {
     woods = new Map();
   const material = new T.MeshLambertMaterial({
     vertexColors: true,
-    flatShading: true,
+    flatShading: false,
   });
   const stone = color(28, 0.17, 0.42),
     ice = color(198, 0.18, 0.9),
@@ -109,6 +109,11 @@ export function landscape(group, world, w) {
       const n = cube(face, x + size * random(1), y + size * random(2)),
         h = elevation(n);
       if (
+        (w.id === 2713 &&
+          n.y > 0.98 &&
+          Math.abs(n.x * R - 12) < 6 &&
+          n.z * R > -125 &&
+          n.z < 0) ||
         world.districts?.some(
           (d) => n.distanceToSquared(d.point) * R * R < 42 * 42,
         ) ||

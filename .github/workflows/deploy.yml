@@ -22,13 +22,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: LuminaryLabs-Dev/NexusEngine
-          ref: 6ad6b7a4b24160f91b5feb1cdff0a5218aab5c87
+          ref: c1134a1178449ce79c3836d7f4d7062de43405b7
           path: NexusEngine
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: LuminaryLabs-Dev/NexusFactory-Kits
-          ref: e2ed81c942c4d6aecab4a8eee61dafc5f54d60a7
+          ref: 75bc5c509dd078407f257a23c727498c655e6885
           path: NexusFactory-Kits
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -37,7 +37,6 @@ jobs:
       - name: Test and build Planetfall
         working-directory: game
         run: |
-          cp integration/continuum.js ../NexusFactory-Kits/src/continuum.js
           npm ci
           npm test
           npm run build
@@ -51,6 +50,7 @@ jobs:
           python3 -m venv ../pilot
           ../pilot/bin/pip install playwright==1.51.0
           BROWSER_PATH="$(command -v google-chrome)" ../pilot/bin/python -u tests/journey.py index.html
+          BROWSER_PATH="$(command -v google-chrome)" ../pilot/bin/python -u tests/threshold.py index.html ../signal-evidence
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

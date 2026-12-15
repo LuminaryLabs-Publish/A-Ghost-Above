@@ -1,8 +1,29 @@
+import { campaign } from "./threadwater.js";
+let narrative;
 import { restore } from "./state.js";
 import { character, threshold, skills, awards } from "./progress.js";
 const version = "expedition/1";
 export function hydrate(source, legacy = false) {
   const s = restore(source);
+  if (s.journey) {
+    (narrative ??= campaign(THREADWATER_SOURCE)).validate(s.journey);
+    if (
+      s.law !== s.journey.choices[27] ||
+      (s.tether && (s.reality !== 1 || s.flight?.status !== "foot"))
+    )
+      throw Error("Invalid journey checkpoint");
+  }
+  if (
+    s.pin &&
+    (!Number.isInteger(s.pin.body) ||
+      s.pin.body < 0 ||
+      s.pin.body >= 100000 ||
+      (s.pin.site &&
+        (!Array.isArray(s.pin.site) ||
+          s.pin.site.length !== 3 ||
+          !s.pin.site.every(Number.isFinite))))
+  )
+    throw Error("Invalid bearing");
   if (legacy && !s.profile) {
     s.profile = character("Planetfall");
     s.elapsed ??= 0;
@@ -89,6 +110,8 @@ export function rotate(history, write) {
   const rows = [write, ...history].slice(0, 5),
     pinned = history.find((r) => r.manual);
   if (!write.manual && pinned && !rows.includes(pinned)) rows[4] = pinned;
+  const origin = history.find((r) => r.origin);
+  if (origin && !rows.includes(origin) && !write.origin) rows.push(origin);
   return rows;
 }
 export async function vault() {
@@ -119,7 +142,13 @@ export async function vault() {
     write: (id, s, manual = false) => {
       const data = JSON.stringify(s);
       hydrate(data);
-      return access(id, { version, data, at: Date.now(), manual });
+      return access(id, {
+        version,
+        data,
+        at: Date.now(),
+        manual,
+        origin: manual && s.journey?.choices.length === 27,
+      });
     },
   };
 }

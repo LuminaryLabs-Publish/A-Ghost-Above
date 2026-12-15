@@ -110,7 +110,13 @@ export async function shell({
       for (const id of [1, 2, 3, 4])
         for (const row of await db.read(id)) {
           try {
-            rows.push({ id, at: row.at, manual: row.manual, s: unpack(row) });
+            rows.push({
+              id,
+              at: row.at,
+              origin: row.origin,
+              manual: row.manual,
+              s: unpack(row),
+            });
           } catch {
             problem =
               "An unreadable checkpoint was skipped. Older valid saves are available when present.";
@@ -118,7 +124,7 @@ export async function shell({
         }
     return rows.sort((a, b) => b.at - a.at);
   }
-  function summary({ s, id, at, manual }) {
+  function summary({ s, id, at, manual, origin }) {
     return [
       id,
       s.profile.name,
@@ -127,14 +133,14 @@ export async function shell({
       "S" + (s.id + 1),
       "ABC"[s.reality],
       Math.floor(s.elapsed / 60) + " min",
-      manual ? "Manual" : "Auto",
+      origin ? "Before the decision" : manual ? "Manual" : "Auto",
       new Date(at).toLocaleString(),
     ].join(" · ");
   }
   function choose(rows, source) {
     show(
       "Choose a slot",
-      "Each slot retains five checkpoints, including your last manual save. Export older journeys before replacing them.",
+      "Each slot retains five checkpoints, plus the protected final decision when available. Export older journeys before replacing them.",
     );
     for (let id = 1; id <= 4; id++) {
       const taken = rows.find((v) => v.id === id);
@@ -145,13 +151,13 @@ export async function shell({
     }
     button("Back", home);
   }
-  function create(rows) {
+  function create(rows, storyMode = false) {
     show("New game", "Choose the world you will leave behind.");
     const name = field("Name", "Wayfarer"),
       seed = field("Universe", "Aster-17"),
       job = field("Background", "Surveyor", ["Surveyor", "Pilot", "Ecologist"]),
       mode = field("Difficulty", "Standard", ["Story", "Standard", "Frontier"]),
-      reality = field("Reality", "A", ["A", "B", "C"]);
+      reality = field("Reality", "A", storyMode ? ["A"] : ["A", "B", "C"]);
     button("Begin expedition", () => {
       if (
         !name.value.trim() ||
@@ -167,6 +173,17 @@ export async function shell({
         reality: reality.selectedIndex,
         elapsed: 0,
         profile: character(name.value.trim(), job.value, mode.value),
+        ...(storyMode
+          ? {
+              journey: {
+                version: 1,
+                choices: [],
+                memory: {},
+                promises: Array(7).fill(-1),
+              },
+              reality: 0,
+            }
+          : {}),
       };
       choose(rows, s);
     });
@@ -180,6 +197,7 @@ export async function shell({
       rows.length ? summary(rows[0]) : "One sky. Three histories.",
     );
     if (rows.length) button("Continue", () => begin(rows[0].id, rows[0].s));
+    button("New journey · The Signal", () => create(rows, true));
     button("New game", () => create(rows));
     button("Load game", () => {
       show("Flight records", problem);

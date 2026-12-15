@@ -2,7 +2,9 @@
 
 [Play on GitHub Pages](https://luminarylabs-publish.github.io/A-Ghost-Above/)
 
-Choose **New game**, enter a universe seed, pick a background and choose one of four save slots. The initial expedition begins above Rust 002714. **Continue** resumes your most recent save. **Load game** lists checkpoints. Use **Menu** to save, change settings, manage equipment, return to your ship or leave for the title screen. Saves belong to this browser and origin. Export a copy before clearing site data.
+Choose **New journey · The Signal** for the mapped campaign. Start with the yellow loop. J opens Story, C raises the CosmoScope and V switches perspective. Use Guide me to find Lark and Face landmark to set a ground bearing, then walk to the brass ring. Return to Rain before boarding Kestrel. After the decision, return to S2714 for the last assignment. Load game lists the protected decision checkpoint.
+
+For the separate survey expedition choose **New game**, enter a universe seed, pick a background and choose one of four save slots. The initial expedition begins above Rust 002714. **Continue** resumes your most recent save. **Load game** lists checkpoints. Use **Menu** to save, change settings, manage equipment, return to your ship or leave for the title screen. Saves belong to this browser and origin. Export a copy before clearing site data.
 
 ## Your first expedition
 
@@ -16,7 +18,7 @@ The worlds are compact stylized spheres. Long voyages use compressed stellar dis
 
 ## Rebuild
 
-Use the sibling Engine and Kits revisions in .github/workflows/deploy.yml. In a disposable Kits checkout copy integration/continuum.js to ../NexusFactory-Kits/src/continuum.js. Run npm ci, npm test and npm run build in the game checkout with Node 22. The generated index.html embeds game assets and scripts. The journey test expects Python Playwright and BROWSER_PATH pointing to a WebGL2-capable Chromium executable. Run python tests/journey.py index.html. Only index.html and the Three.js license go into the Pages artifact.
+Use the sibling Engine and Kits revisions in .github/workflows/deploy.yml. Use Kits with src/continuum.js. Run npm ci, npm test and npm run build in the game checkout with Node 22. The generated index.html embeds game assets and scripts. The journey test expects Python Playwright and BROWSER_PATH pointing to a WebGL2-capable Chromium executable. Run python tests/journey.py index.html. Only index.html and the Three.js license go into the Pages artifact.
 
 ## Play evidence
 

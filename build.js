@@ -3,6 +3,11 @@ import fs from "node:fs";
 const bundle = await build({
   entryPoints: ["src/game.js"],
   bundle: true,
+  define: {
+    THREADWATER_SOURCE: JSON.stringify(
+      fs.readFileSync("content/threadwater.nexus", "utf8"),
+    ),
+  },
   minify: true,
   write: false,
   alias: { kits: "../NexusFactory-Kits/src", engine: "../NexusEngine/src" },

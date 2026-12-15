@@ -1,0 +1,799 @@
+{
+  "kind": "producer",
+  "id": "threadwater",
+  "version": "1",
+  "inputs": {
+    "state": "object",
+    "choice": "integer",
+    "context": "object"
+  },
+  "outputs": {
+    "state": "object"
+  },
+  "steps": [
+    {
+      "id": "selection",
+      "use": "resolveChoice",
+      "version": "1",
+      "bind": {
+        "state": "input.state",
+        "choice": "input.choice",
+        "context": "input.context"
+      }
+    },
+    {
+      "id": "record",
+      "use": "rememberChoice",
+      "version": "1",
+      "bind": {
+        "state": "input.state",
+        "event": "selection.event"
+      }
+    }
+  ],
+  "publish": {
+    "state": "record.state"
+  },
+  "data": {
+    "beats": [
+      {
+        "chapter": 1,
+        "title": "The Awakening",
+        "site": "Kestrel galley",
+        "zone": "cabin",
+        "actor": "Pip",
+        "line": "An orange sewn together with black thread turns slowly above the eighth plate. Beyond the frost another ship rolls with yours. “Vale. Left hand. Under the seat.”",
+        "options": [
+          {
+            "label": "Pull the yellow loop",
+            "result": "The strap catches. Across the gap another hand lets go."
+          }
+        ],
+        "prop": "orange"
+      },
+      {
+        "chapter": 1,
+        "title": "The Awakening",
+        "site": "Passenger aisle",
+        "zone": "cabin",
+        "actor": "Pip",
+        "line": "The fans stop. Seven pairs of shoes under seven empty bunks. One reserve cell. You can warm the glass or catch the last seconds of a recording.",
+        "options": [
+          {
+            "label": "Heat the glass",
+            "result": "KESTREL. The other ship has your name."
+          },
+          {
+            "label": "Power the recorder",
+            "result": "A woman counts backwards from eight."
+          }
+        ],
+        "prop": "chair"
+      },
+      {
+        "chapter": 2,
+        "title": "An Empty Sky",
+        "site": "Buoy cradle",
+        "zone": "cabin",
+        "actor": "Vale",
+        "line": "Something in the buoy cradle knocks twice. On the white enamel, Mika Dar has scratched a bird with one wing raised.",
+        "options": [
+          {
+            "label": "Lift out the hammer",
+            "result": "The bell beats softly through your glove."
+          },
+          {
+            "label": "Wire it to the seat",
+            "result": "You feel the pause between the notes in your spine."
+          }
+        ],
+        "prop": "hammer"
+      },
+      {
+        "chapter": 2,
+        "title": "An Empty Sky",
+        "site": "Relay service ring",
+        "zone": "cabin",
+        "actor": "Transmission · tomorrow",
+        "line": "“If you can hear this, don’t follow the signal. We’ve already done that.” Your own voice, a lifetime older. A mirror flashes beyond the service hatch.",
+        "options": [
+          {
+            "label": "Call for help",
+            "result": "Jo Neri answers. “I’ll meet you by the water.”"
+          },
+          {
+            "label": "Keep the channel narrow",
+            "result": "One word emerges from the static. Senn."
+          }
+        ],
+        "prop": "radio"
+      },
+      {
+        "chapter": 3,
+        "title": "The CosmoScope",
+        "site": "Orra’s ring shadow",
+        "zone": "scope",
+        "actor": "Pip",
+        "line": "Pull the scope out until you hear the bell. Beyond the ice, a shadow crosses the rings of Orra. A child is dictating a list. “Blue chalk. Two little hinges. Something that tastes like the sun.”",
+        "options": [
+          {
+            "label": "Mark Threadwater",
+            "result": "The bell continues after the relay falls behind Lark. Its source is on the ground."
+          }
+        ],
+        "prop": "orrery"
+      },
+      {
+        "chapter": 4,
+        "title": "Planetfall",
+        "site": "Coastal skiff",
+        "zone": "rain",
+        "actor": "Vale",
+        "line": "Under the ramp a wet footprint has the same patch as your left boot. The stitches run the other way. A skiff pulls at its line.",
+        "options": [
+          {
+            "label": "Dry the sail",
+            "result": "A flood map blooms through the canvas."
+          },
+          {
+            "label": "Secure the bowline",
+            "result": "The skiff can carry the pump tools."
+          }
+        ],
+        "prop": "boat",
+        "point": [
+          12,
+          -12
+        ]
+      },
+      {
+        "chapter": 4,
+        "title": "Planetfall",
+        "site": "Split pass",
+        "zone": "rain",
+        "actor": "Radio",
+        "line": "“If you’re coming downhill, will you bring the pencil tied to the mast?” The wire sings when the wind turns.",
+        "options": [
+          {
+            "label": "Bring the pencil",
+            "result": "A strip of blue paper clings to the point."
+          },
+          {
+            "label": "Brace the aerial",
+            "result": "A clean signal cuts through the wind."
+          }
+        ],
+        "prop": "aerial",
+        "point": [
+          12,
+          -27
+        ]
+      },
+      {
+        "chapter": 5,
+        "title": "The Silent Forest",
+        "site": "Mimic bend",
+        "zone": "rain",
+        "actor": "Iona",
+        "line": "Hundreds of pale throats fall silent together. Rain stops at shoulder height, outlining a stair. A nest hangs across the quiet edge.",
+        "options": [
+          {
+            "label": "Lift the nest to safety",
+            "result": "A bird drops blue chalk into your glove."
+          },
+          {
+            "label": "Record the interval",
+            "result": "Eight seconds of somebody else’s weather."
+          }
+        ],
+        "prop": "nest",
+        "point": [
+          12,
+          -43
+        ]
+      },
+      {
+        "chapter": 6,
+        "title": "The Researcher",
+        "site": "Field station",
+        "zone": "rain",
+        "actor": "Iona Senn",
+        "line": "“You said you’d be back before dark.” Eleven weather books. In the bottom drawer a shoe too small for the child who sent it. The gauge above it has stopped.",
+        "options": [
+          {
+            "label": "Repair the wheel",
+            "result": "The drum turns. A wet drawing reveals a street under the river."
+          },
+          {
+            "label": "Lend a charge cell",
+            "result": "You hear someone beyond the roots asking for their shoe."
+          }
+        ],
+        "prop": "wheel",
+        "point": [
+          12,
+          -56
+        ]
+      },
+      {
+        "chapter": 7,
+        "title": "Beneath the Roots",
+        "site": "Root pools",
+        "zone": "rain",
+        "actor": "Fen",
+        "line": "Lift a leaf. Water, dust, stars. Three pools show three skies. Seven loose passenger tags lie beneath the bronze door. “Are you the person who lives in the bell?”",
+        "options": [
+          {
+            "label": "Tie the lace to the handle",
+            "result": "“It’s too small now!” A warm laugh comes up through the wood."
+          },
+          {
+            "label": "Trace a hand in the mist",
+            "result": "Five smaller fingers appear beside yours."
+          }
+        ],
+        "prop": "pool",
+        "point": [
+          12,
+          -71
+        ]
+      },
+      {
+        "chapter": 8,
+        "title": "The First Fracture",
+        "site": "Bell stair",
+        "zone": "rain",
+        "actor": "Fen",
+        "line": "The stair is growing through the floor. “Time to get off the stairs!” A small hand catches your sleeve. The same ridge stands beyond the glass.",
+        "options": [
+          {
+            "label": "Hold the crossing ring",
+            "result": "Sap dries into polished fossil. The rain becomes steam. A street full of people is running uphill."
+          }
+        ],
+        "prop": "bell",
+        "point": [
+          12,
+          -85
+        ]
+      },
+      {
+        "chapter": 8,
+        "title": "The First Fracture",
+        "site": "Ferry shelter",
+        "zone": "city",
+        "actor": "Fen",
+        "line": "“Something that tastes like the sun? I don’t know. That was the point of ordering it.” Two loose hinges lie in the message box. A pipe knocks three times.",
+        "options": [
+          {
+            "label": "Fit the hinges",
+            "result": "A note reaches Iona. Tev needs another pair of hands."
+          }
+        ],
+        "prop": "ferry",
+        "point": [
+          12,
+          -85
+        ]
+      },
+      {
+        "chapter": 9,
+        "title": "A City That Never Was",
+        "site": "Laundry roofs",
+        "zone": "city",
+        "actor": "Tev",
+        "line": "A wet bundle hangs between the laundry roofs. Below, the raised river is shedding its iron supports.",
+        "options": [
+          {
+            "label": "Send a pump belt",
+            "result": "Tev pulls in the line."
+          },
+          {
+            "label": "Send letters to the shelter",
+            "result": "The first families learn where to meet."
+          }
+        ],
+        "prop": "laundry",
+        "point": [
+          12,
+          -12
+        ]
+      },
+      {
+        "chapter": 9,
+        "title": "A City That Never Was",
+        "site": "Pump house",
+        "zone": "city",
+        "actor": "Tev",
+        "line": "“Which district do you know best?” You recognize the river bend from the landing. Open a channel before the legs vanish.",
+        "options": [
+          {
+            "label": "Flood the market",
+            "result": "Traders move into boats."
+          },
+          {
+            "label": "Flood the archive garden",
+            "result": "Paper turns to pulp. Brass survives."
+          },
+          {
+            "label": "Time both sluices with the wheel",
+            "result": "The district stays dry. The station loses its axle.",
+            "requires": [
+              {
+                "beat": 8,
+                "choices": [
+                  0
+                ]
+              }
+            ]
+          }
+        ],
+        "prop": "pump",
+        "point": [
+          12,
+          -27
+        ]
+      },
+      {
+        "chapter": 9,
+        "title": "A City That Never Was",
+        "site": "Market",
+        "zone": "city",
+        "actor": "A stallholder",
+        "line": "“Captain Vale. You look well for someone whose funeral the magistrate paid for.” She puts a waterproof tube on the counter.",
+        "options": [
+          {
+            "label": "Open the funeral bill",
+            "result": "Your signature is already there."
+          }
+        ],
+        "prop": "stall",
+        "point": [
+          12,
+          -43
+        ]
+      },
+      {
+        "chapter": 10,
+        "title": "Familiar Strangers",
+        "site": "Archive garden",
+        "zone": "city",
+        "actor": "Magistrate Senn",
+        "line": "Blue ink on her fingers. Your glove in a box, missing its left thumb. Through the glass the two Ionas disagree over the winter their father died.",
+        "options": [
+          {
+            "label": "Give them privacy",
+            "result": "A ferryman offers a night crossing."
+          },
+          {
+            "label": "Ask both for testimony",
+            "result": "They permit a public record. Pip signed the funeral receipt automatically."
+          }
+        ],
+        "prop": "shelf",
+        "point": [
+          12,
+          -56
+        ]
+      },
+      {
+        "chapter": 11,
+        "title": "The Forgotten Expedition",
+        "site": "Passenger aisle",
+        "zone": "cabin",
+        "actor": "Pip",
+        "line": "Seven tags light seven empty chairs. In the recording you ask for a history where everyone got home. “No common arrival.” You hear yourself say, “Then accept them separately.”",
+        "options": [
+          {
+            "label": "Open the sealed log",
+            "result": "A second Kestrel waits on a dry seabed."
+          },
+          {
+            "label": "Invite Iona to witness",
+            "result": "She stays on the channel while the salt horizon clears."
+          }
+        ],
+        "prop": "chair"
+      },
+      {
+        "chapter": 12,
+        "title": "Another You",
+        "site": "Salt landing",
+        "zone": "salt",
+        "actor": "The Ghost",
+        "line": "A grey-haired pilot with a missing thumb is mending a peel. “Tal always started on the inside. I had to learn to do it one-handed.” The wet print was theirs.",
+        "options": [
+          {
+            "label": "Take the ledger",
+            "result": "The final page points to a dark star."
+          },
+          {
+            "label": "Ask for a live witness",
+            "result": "“I’ll stay with you as far as the lamp.”"
+          }
+        ],
+        "prop": "tent",
+        "point": [
+          12,
+          -85
+        ]
+      },
+      {
+        "chapter": 12,
+        "title": "Another You",
+        "site": "Winter well",
+        "zone": "salt",
+        "actor": "Nima",
+        "line": "The metal of the winter sight warms in your hand. The star the caravans steer by has disappeared. Its heat is still here.",
+        "options": [
+          {
+            "label": "Mark the buried well",
+            "result": "A rope leads you to a row of empty hooks."
+          }
+        ],
+        "prop": "well",
+        "point": [
+          12,
+          -101
+        ]
+      },
+      {
+        "chapter": 12,
+        "title": "Another You",
+        "site": "Caravan night camp",
+        "zone": "salt",
+        "actor": "Nima",
+        "line": "“Bring me a bearing I can trust.” Each dark lantern belongs to a wagon still out on the plain.",
+        "options": [
+          {
+            "label": "Borrow the winter sight",
+            "result": "A lighthouse flashes in prime numbers in the next system."
+          }
+        ],
+        "prop": "camp",
+        "point": [
+          12,
+          -12
+        ]
+      },
+      {
+        "chapter": 13,
+        "title": "The Missing Stars",
+        "site": "Lighthouse quay",
+        "zone": "lamp",
+        "actor": "Arel",
+        "line": "Three ships have the same reservation. Half the quay is a beach. Arel offers you a kettle suspended above two different kitchens.",
+        "options": [
+          {
+            "label": "Silence the search beacon",
+            "result": "The quay empties for evacuation."
+          },
+          {
+            "label": "Separate the bearings",
+            "result": "Traders pitch tents by the water."
+          }
+        ],
+        "prop": "beacon",
+        "point": [
+          12,
+          -27
+        ]
+      },
+      {
+        "chapter": 13,
+        "title": "The Missing Stars",
+        "site": "Keeper’s kitchen",
+        "zone": "lamp",
+        "actor": "Arel",
+        "line": "Hold Nima’s sight over the kettle. Steam bends the starlight onto a pencil mark that survives in every kitchen.",
+        "options": [
+          {
+            "label": "Transmit the bearing",
+            "result": "One lantern for each wagon home. There’s a door drawn around the mark."
+          }
+        ],
+        "prop": "stove",
+        "point": [
+          12,
+          -43
+        ]
+      },
+      {
+        "chapter": 14,
+        "title": "The Architects",
+        "site": "Architect gallery",
+        "zone": "lamp",
+        "actor": "The Architects",
+        "line": "Their rescue machine chose a child with the right address and retired the address of her own family. She drags a stool to the survey microphone. “Can you make a button on my side too?”",
+        "options": [
+          {
+            "label": "Lower the microphone",
+            "result": "You decline a test crossing. The lamp goes dark. The destination remains."
+          }
+        ],
+        "prop": "column",
+        "point": [
+          12,
+          -56
+        ]
+      },
+      {
+        "chapter": 15,
+        "title": "The Weight of Worlds",
+        "site": "Bare ridge",
+        "zone": "rain",
+        "actor": "Fen",
+        "line": "“Can we plant one?” Leave the orange whole. Put an older seed in a pot. Three maps show a nursery and a winter road beneath the proposed pad. The ridge above is bare.",
+        "options": [
+          {
+            "label": "Sign the ridge agreement",
+            "result": "All three communities agree to a common site and staff the passage."
+          },
+          {
+            "label": "Staff a ferry only",
+            "result": "Two communities sign for timed passages."
+          },
+          {
+            "label": "Allow messages only",
+            "result": "The winter road and nursery remain untouched."
+          }
+        ],
+        "prop": "shelter",
+        "point": [
+          12,
+          -71
+        ]
+      },
+      {
+        "chapter": 16,
+        "title": "The Ghost Above",
+        "site": "Bell stair",
+        "zone": "rain",
+        "actor": "The Ghost",
+        "line": "Two Kestrels overlap above the square. Fen can reach the new pull. He stops the crossing and the second ship disappears. “I didn’t know I could leave.”",
+        "options": [
+          {
+            "label": "Answer the warning",
+            "result": "You learn the rhythm of the watch and promise relief."
+          },
+          {
+            "label": "Keep the watch in silence",
+            "result": "The square clears. The hammer taps Mika’s breakfast call."
+          }
+        ],
+        "prop": "bell",
+        "point": [
+          12,
+          -85
+        ]
+      },
+      {
+        "chapter": 17,
+        "title": "Before the Beginning",
+        "site": "Kestrel galley",
+        "zone": "cabin",
+        "actor": "Enne Quill",
+        "line": "All eight seats are full. Enne reads Fen’s shopping list, received before the storm. Iona stitches up the last orange. “That’s why we take the whole thing.”",
+        "options": [
+          {
+            "label": "Ask who received it",
+            "result": "Pip leaves a new column blank. RECEIVED BY."
+          }
+        ],
+        "prop": "orange"
+      },
+      {
+        "chapter": 18,
+        "title": "The Origin",
+        "site": "Origin cylinder",
+        "zone": "origin",
+        "actor": "Pip",
+        "line": "Sunrise moves around the hollow cylinder. Seven rooms, eight certificates. Each is missing one word. “Returned. Approximate.”",
+        "options": [
+          {
+            "label": "Correct the certificates",
+            "result": "“I arrived,” Iona says. “I didn’t get home.” For once the printer waits."
+          }
+        ],
+        "prop": "orrery"
+      },
+      {
+        "chapter": 19,
+        "title": "A Choice of Histories",
+        "site": "Origin cylinder",
+        "zone": "origin",
+        "actor": "The Ghost",
+        "line": "“I decided once.” Look through the survey glass. Choose how the routes will work after you leave. The earlier checkpoint remains available.",
+        "options": [
+          {
+            "label": "The Anchor",
+            "result": "Seal the other histories and remain in the selected home."
+          },
+          {
+            "label": "The Crossing",
+            "result": "Staff the ferries and honour each refusal.",
+            "requires": [
+              {
+                "beat": 23,
+                "choices": [
+                  0,
+                  1
+                ]
+              }
+            ]
+          },
+          {
+            "label": "The Convergence",
+            "result": "Share the ridge. Keep the rest of each history separate.",
+            "requires": [
+              {
+                "beat": 23,
+                "choices": [
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "label": "The Departure",
+            "result": "Give up your address and continue as an orbital observer."
+          },
+          {
+            "label": "The Ghost Above",
+            "result": "Take the watch and send the warning to your younger self.",
+            "requires": [
+              {
+                "beat": 24,
+                "choices": [
+                  0
+                ]
+              }
+            ]
+          }
+        ],
+        "prop": "orrery"
+      },
+      {
+        "chapter": 20,
+        "title": "The World You Leave Behind",
+        "site": "Origin cylinder",
+        "zone": "origin",
+        "actor": "Pip",
+        "line": "Seven lines begin with names. Underneath, Fen has drawn a ninth square for the courier. “Would you like me to wind the clock?”",
+        "options": [
+          {
+            "label": "Sign the ninth square",
+            "result": "The bell fades. The sky keeps moving."
+          },
+          {
+            "label": "Leave the square open",
+            "result": "A kettle whistles somewhere in the dark."
+          }
+        ],
+        "prop": "orrery"
+      }
+    ],
+    "scenes": [
+      "Rain strikes the field station roof. Iona sets out one extra cup. The route behind you closes.",
+      "Fen watches the ferry leave without him. “I can send my answer tomorrow.” The crossing keeps its timetable.",
+      "The two Ionas lift a beam on different counts. It falls. For the first time, they laugh together. A bell hangs over common ground.",
+      "The cabin forgets your name. Through an agreed receiver you watch seven children share the orange. The eighth wedge stays by the window.",
+      "You catch the yellow loop. The older pilot lets go. “If you can hear this, don’t follow the signal. We’ve already done that.”"
+    ],
+    "promises": [
+      {
+        "name": "Iona Senn   ·   Before dark",
+        "question": "The gauge casts its shadow. Can you take the last reading and give Iona an evening off?",
+        "choices": [
+          "Sign the weather book",
+          "Turn the drum by hand"
+        ]
+      },
+      {
+        "name": "Oru Bell   ·   Something that tastes like the sun",
+        "question": "The tide is rising. Where should the living seedling grow?",
+        "choices": [
+          "Fen’s windowsill",
+          "Community nursery"
+        ]
+      },
+      {
+        "name": "Lia Vos   ·   The road we missed",
+        "question": "A cairn marks a winter well. How will the road be recorded?",
+        "choices": [
+          "Publish with consent",
+          "Keep a private mark"
+        ]
+      },
+      {
+        "name": "Ben Orr   ·   A bowl for the late boat",
+        "question": "The kitchen is cold and one boat is still out. How will you keep a portion warm?",
+        "choices": [
+          "Borrow Tev’s bowl",
+          "Use lamp heat"
+        ]
+      },
+      {
+        "name": "Mika Dar   ·   Someone is still knocking",
+        "question": "The maintenance pod carries a recording. Who needs the lesson?",
+        "choices": [
+          "Pump apprentices",
+          "Caravan workshop"
+        ]
+      },
+      {
+        "name": "Enne Quill   ·   A word with three doors",
+        "question": "Three greetings. A speaker asks for one to remain private.",
+        "choices": [
+          "Leave a silence",
+          "Return the tapes"
+        ]
+      },
+      {
+        "name": "Tal Ren   ·   The stitch on the inside",
+        "question": "The Ghost needs both hands to mend a boot. Where should Tal’s kit stay?",
+        "choices": [
+          "Ship infirmary",
+          "Roadside rescue locker"
+        ]
+      }
+    ],
+    "returns": [
+      [
+        "Fen has pasted your signature on the gauge so Iona can read it from the porch.",
+        "The hand drum keeps time after the storm takes the power."
+      ],
+      [
+        "A green shoot presses against Fen’s kitchen window.",
+        "The nursery sends back a tray of seedlings. One has an orange label."
+      ],
+      [
+        "A caravan has reached the well. The driver has signed the consent ledger.",
+        "The well stays off the public charts. Lia has left a cup beside it."
+      ],
+      [
+        "A late arrival holds a steaming bowl up to the receiver.",
+        "A wick burns low beneath the bowl. Ben waves from the last boat."
+      ],
+      [
+        "Apprentices signal three slow taps. A fourth comes back from the pump room.",
+        "The caravan workshop sends a diagram for a new maintenance hatch."
+      ],
+      [
+        "In the space you left, a child has drawn a fourth door.",
+        "The speaker records a greeting of their own, then asks you to keep it."
+      ],
+      [
+        "Tal’s seam holds on the first crossing.",
+        "A walker returns the repaired coat with a map stitched into the lining."
+      ]
+    ],
+    "aftermath": [
+      [
+        "Keep the rain gauge",
+        "Return to the field station. Record the first rain of a single history.",
+        "Iona closes the weather book. Tonight she has time to walk home."
+      ],
+      [
+        "Time the ferry",
+        "Walk back to the Bell stair in Rain. Ring the bell when both banks answer.",
+        "Two answering bells sound a second apart. Fen marks the crossing open."
+      ],
+      [
+        "Raise a beam",
+        "Return to the bare ridge in Rain to help the two crews finish their common hall.",
+        "A crooked beam spans the hall. Someone has painted nine hands across it."
+      ],
+      [
+        "Watch the window",
+        "From orbit above Lark, listen for the child at the nursery window.",
+        "A cup taps the glass in time with the ship. No landing coordinates appear."
+      ],
+      [
+        "Take the next watch",
+        "Return to the Lark system in orbit. Listen for your younger self.",
+        "The old warning ends. A younger voice asks who is speaking. You give your name."
+      ]
+    ]
+  }
+}

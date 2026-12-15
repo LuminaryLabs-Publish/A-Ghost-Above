@@ -1,3 +1,8 @@
+import { localStudy } from "./outings.js";
+import { valley } from "./valley.js";
+import { company } from "./company.js";
+import { panel, destinationOf, story } from "./journey.js";
+import { instruments } from "./instruments.js";
 import * as T from "three";
 import { catalog, resolve, expedition, history } from "kits/continuum.js";
 import { createSeededRandom } from "kits/foundation/random.js";
@@ -255,21 +260,54 @@ window.addEventListener("pagehide", () => save());
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) save();
 });
+let scenery = null,
+  actors = null;
+function setDressing() {
+  if (actors) {
+    planet.remove(actors);
+    dispose(actors);
+    actors = null;
+  }
+  if (s.journey && (w.id === 2713 || w.id === 2714))
+    actors = company(planet, world, s, w, story.data.beats);
+}
 function traffic() {
+  setDressing();
+  if (scenery) {
+    planet.remove(scenery);
+    dispose(scenery);
+    scenery = null;
+  }
+  if (s.journey && w.id === 2713) scenery = valley(planet, w, world, s.journey);
   if (outpost) {
     planet.remove(outpost.village);
     dispose(outpost.village);
   }
-  lastAge = Math.floor(s.elapsed / 45);
+  lastAge = Math.floor(s.elapsed / (s.journey ? 86400 : 45));
   outpost = station(planet, w, world, s, region, engine);
   decorate(outpost.village, world, s.profile);
 }
-async function enter(id, r, first = false) {
+async function enter(id, r, first = false, crossing = false) {
+  if (!first && s.law === 0 && s.reality !== r)
+    return note("This history is anchored");
   opening = true;
   const production = await engine.produce("expedition", { id, reality: r });
-  s.year = Math.min(4096, Math.max(s.year, Math.floor(s.elapsed / 45)));
+  s.year = Math.min(
+    4096,
+    Math.max(s.year, Math.floor(s.elapsed / (s.journey ? 86400 : 45))),
+  );
   region = production.outputs.region;
   w = history(production.outputs.world, s.year);
+  if (s.journey && id === 2713) {
+    w = {
+      ...w,
+      name: "Lark · " + siteNames[r],
+      water: [0.55, 0.34, 0.015][r],
+      temperature: [284, 293, 310][r],
+      suitability: [0.9, 0.4, 0][r],
+      hue: [114, 19, 36][r],
+    };
+  }
   s.id = target = id;
   s.reality = r;
   world = globe(w);
@@ -277,6 +315,8 @@ async function enter(id, r, first = false) {
   const { R } = world;
   if (terrain) terrain.close();
   dispose(planet);
+  actors = null;
+  scenery = null;
   outpost = null;
   terrain = landscape(planet, world, w);
   water = solid(planet, new T.SphereGeometry(R, 256, 160), 0x11668a);
@@ -455,7 +495,7 @@ async function enter(id, r, first = false) {
   }
   terrain.update(n, alt, true);
   opening = false;
-  if (running) save();
+  if (running && !crossing) save();
   hud();
 }
 function basis(up, dir) {
@@ -506,6 +546,7 @@ function land() {
   hud();
 }
 function act() {
+  if (s.tether) return note("Return to Rain to board Kestrel");
   if (status === "flight") {
     land();
     return;
@@ -762,6 +803,223 @@ function button(label, cb, hold) {
   } else b.onclick = cb;
   $(hold ? "nav" : "actions").append(b);
 }
+const kit = instruments(scene, cam);
+function beat() {
+  return s.journey
+    ? (destinationOf(s.journey.choices.length) ?? aftermath())
+    : null;
+}
+function mark() {
+  const dest = beat();
+  if (
+    !dest ||
+    dest.orbit ||
+    dest.system !== s.id ||
+    (dest.reality !== null && dest.reality !== s.reality)
+  )
+    return null;
+  return world.site(...dest.site);
+}
+const siteNames = ["Rain", "Bellweather", "Salt"];
+function requirement(dest) {
+  if (chart || route) return "Complete the current flight first.";
+  if (s.id !== dest.system)
+    return "Set a course for S" + (dest.system + 1) + " from orbit.";
+  if (dest.reality !== null && s.reality !== dest.reality)
+    return "Return to orbit and shift to " + siteNames[dest.reality] + ".";
+  if (dest.b.zone === "scope" && (!kit.active || !kit.lock?.site))
+    return "Raise the CosmoScope and point at Lark.";
+  if (
+    dest.orbit &&
+    s.journey.choices.length === story.data.beats.length &&
+    alt < 1000
+  )
+    return "Ascend to orbit.";
+  if (dest.orbit)
+    return status === "foot"
+      ? "Board the ship."
+      : dest.b.zone === "origin" && alt < 1000
+        ? "Ascend to orbit."
+        : "";
+  if (status !== "foot") return "Descend, land and leave the cockpit.";
+  const d = dist(n, mark());
+  return d > 6 ? "Walk to the brass ring · " + meters(d) : "";
+}
+function assist(dest) {
+  if (route || chart) return;
+  if (
+    status === "foot" &&
+    (dest.system !== s.id ||
+      dest.orbit ||
+      (dest.reality !== null && dest.reality !== s.reality))
+  ) {
+    face(park.n);
+    note("Board the ship · " + meters(dist(n, park.n)));
+    return;
+  }
+  if (dest.system !== s.id) {
+    if (alt < 1000) {
+      note("Take off and climb above 1 km");
+      return;
+    }
+    target = dest.system;
+    trip();
+    return;
+  }
+  if (dest.reality !== null && s.reality !== dest.reality) {
+    note("Shift from orbit to " + siteNames[dest.reality]);
+    return;
+  }
+  if (dest.b.zone === "scope") {
+    look = -1.55;
+    kit.lens(true);
+    hud();
+    return;
+  }
+  const p = mark();
+  if (p) {
+    if (status === "foot") face(p);
+    else note("Land near the survey beacon and exit");
+  }
+}
+async function thresholdCross(r) {
+  const old = point(savePoint(n, f)),
+    oldPark = point(savePoint(park.n, park.f));
+  const prior = s.reality;
+  if (opening || status !== "foot") return false;
+  await enter(s.id, r, false, true);
+  const safe = !blocked(old.n, 0.45, 0) && world.elevation(old.n) > 0;
+  if (!safe) await enter(s.id, prior, false, true);
+  status = "foot";
+  park = oldPark;
+  n = old.n;
+  f = old.f;
+  alt = 0;
+  look = 0;
+  if (safe) {
+    s.tether = r === 1 ? true : false;
+    canvas.animate(
+      [
+        { filter: "brightness(1)" },
+        { filter: "brightness(2.2) sepia(1)" },
+        { filter: "brightness(1)" },
+      ],
+      { duration: 1000 },
+    );
+  }
+  hud();
+  if (r === 0) await save();
+  return safe;
+}
+function aftermath() {
+  if (
+    s.journey?.choices.length !== story.data.beats.length ||
+    s.profile.rewards["after/" + s.law]
+  )
+    return null;
+  const i = [8, 10, 23, 16, 16][s.law];
+  const dest = destinationOf(i);
+  return { ...dest, b: { ...dest.b, title: story.data.aftermath[s.law][0] } };
+}
+const openJourney = panel({
+  aftermath,
+  stage(dest) {
+    if (status !== "foot" || !dest?.site || requirement(dest)) return;
+    const [x, z] = dest.site;
+    const v = world.site(x - 1.15, z - 0.35);
+    if (dist(n, v) < 0.6) return;
+    camera();
+    cam.position.copy(world.pos(n, 1.64));
+    cam.up.copy(n);
+    cam.lookAt(world.pos(v, 1.42));
+    cam.rotateY(-0.24);
+    kit.hide();
+  },
+  state: () => s,
+  freeze() {
+    paused = true;
+    keys.clear();
+    drag = null;
+  },
+  resume() {
+    paused = false;
+    last = performance.now();
+    hud();
+  },
+  guide: assist,
+  requirement,
+  save,
+  async apply(i, j) {
+    chime();
+    if (i === 4) {
+      s.pin = kit.lock;
+      kit.lens(false);
+    }
+    if (i === 10 && !(await thresholdCross(1)))
+      throw Error("Move to clear ground and retry.");
+    if (i === 27) {
+      s.law = j;
+      if (j === 3) {
+        alt = Math.max(alt, 1200);
+        auto = "";
+        velocity = 0;
+      }
+    }
+    if (i === 13 || i === 23) traffic();
+    else if (status === "foot") setDressing();
+    hud();
+  },
+});
+function optics() {
+  kit.lens(!kit.active);
+  hud();
+}
+function perspective() {
+  s.view =
+    (s.view ?? (status === "foot" ? "inside" : "outside")) === "inside"
+      ? "outside"
+      : "inside";
+  hud();
+}
+function tools(a) {
+  if (chart || route) return;
+  a("Survey", () =>
+    localStudy(s, world, w, n, status === "foot", face, note, save),
+  );
+  if (s.journey) {
+    a("Story", openJourney);
+    if (mark())
+      a("Face landmark", () => {
+        face(mark());
+        note(beat().b.site + " · " + meters(dist(n, mark())));
+      });
+    if (s.tether)
+      a("Return to Rain", async () => {
+        if (!(await thresholdCross(0))) note("Move to clear ground first");
+      });
+  }
+  a(kit.active ? "Lower scope" : "CosmoScope", optics);
+  if (kit.active) {
+    a("Pull out", () => kit.adjust(1));
+    a("Push in", () => kit.adjust(-1));
+    a("Pin sighting", () => {
+      if (!kit.lock) return note("No target in view");
+      s.pin = kit.lock;
+      note("Marked S" + (s.pin.body + 1));
+      hud();
+    });
+  } else {
+    a("Change view", perspective);
+    if (s.pin?.site && s.pin.body === s.id)
+      a("Face sighting", () => face(V(...s.pin.site)));
+    if (s.pin && s.pin.body !== s.id && alt >= 1000)
+      a("Fly to sighting", () => {
+        target = s.pin.body;
+        trip();
+      });
+  }
+}
+
 let prev = "";
 function hud() {
   if (!world) return;
@@ -817,14 +1075,18 @@ function hud() {
         velocity = 0;
         hud();
       });
-    else if (alt > 55) a("Descend to surface", () => guide("down"));
-    else a("Land here", land);
+    else if (alt > 55 && s.law !== 3)
+      a("Descend to surface", () => guide("down"));
+    else if (s.law !== 3) a("Land here", land);
     if (!auto && alt < world.R * 2) a("Ascend to orbit", () => guide("orbit"));
     if (
       alt >= Math.max(500, 1000 - s.profile.skills.Reality * 100) &&
       alt < 1000
     )
-      a("Shift to " + "BCA"[s.reality], () => enter(w.id, (s.reality + 1) % 3));
+      if (s.law !== 0)
+        a("Shift to " + "BCA"[s.reality], () =>
+          enter(w.id, (s.reality + 1) % 3),
+        );
     if (alt >= 1000) {
       a("Star chart", toggleChart);
       a("Free cruise", () => {
@@ -840,7 +1102,10 @@ function hud() {
         keys.clear();
         hud();
       });
-      a("Shift to " + "BCA"[s.reality], () => enter(w.id, (s.reality + 1) % 3));
+      if (s.law !== 0)
+        a("Shift to " + "BCA"[s.reality], () =>
+          enter(w.id, (s.reality + 1) % 3),
+        );
     }
     if (!auto && alt < 1000) a("Face base", () => face(signal));
     a("Forward", null, "KeyW");
@@ -851,7 +1116,7 @@ function hud() {
     a("Take off", launch);
   } else {
     const near = dist(n, park.n) < 8;
-    if (near) a("Board ship", act);
+    if (near && !s.tether) a("Board ship", act);
     const d = dist(n, signal);
     if (d < 6 && (!next(s.profile, region) || next(s.profile, region) === 8))
       a(
@@ -889,11 +1154,12 @@ function hud() {
     a("Walk", null, "KeyW");
     a("Back", null, "KeyS");
   }
-  if (!chart && !route) {
+  if (!chart && !route && !s.journey) {
     if (destination()) a("Face route", () => face(course()));
     else missionButtons(a);
     fieldActions(a);
   }
+  tools(a);
   a("Journal", journal);
   a("Menu", () => screen.pause());
 }
@@ -1240,6 +1506,11 @@ function missionButtons(a) {
   }
 }
 function recover() {
+  if (s.tether) {
+    s.profile.health = 100;
+    thresholdCross(0);
+    return;
+  }
   status = park ? "parked" : "flight";
   if (park) {
     n = park.n.clone();
@@ -1480,6 +1751,22 @@ function camera() {
   }
   cam.lookAt(cam.position.clone().add(aim));
   const p = park || { n, f };
+  kit.draw({
+    s,
+    n,
+    f,
+    world,
+    w,
+    foot,
+    base,
+    aim,
+    ship: skiff,
+    catalog: c,
+    point: mark(),
+    cabinOpen:
+      !!s.journey && s.journey.choices.length < 4 && !kit.active && !foot,
+    walk: keys.has("KeyW") || keys.has("KeyS"),
+  });
   skiff.position.copy(world.pos(p.n, alt));
   skiff.quaternion.setFromRotationMatrix(basis(p.n, p.f));
   if (status === "flight") {
@@ -1499,6 +1786,7 @@ function camera() {
     8200,
     Math.sin(t / 118) * 27800 - 11900,
   );
+  if (s.tether) skiff.visible = false;
   sky.position.copy(cam.position);
   sky.material.opacity = 1 - atmosphere * light;
   sky.visible = sky.material.opacity > 0.05;
@@ -1541,6 +1829,18 @@ function tick(now) {
     cam.lookAt(0, 0, 0);
     renderer.render(scene, cam);
   }
+  if (
+    running &&
+    paused &&
+    !opening &&
+    document.querySelector("#journey[open]") &&
+    !document.hidden
+  ) {
+    if (s.journey?.choices.length < 4) kit.perform(now / 1000);
+    if (status === "foot")
+      actors?.userData.animate?.(now / 1000, world.pos(n, alt));
+    renderer.render(scene, cam);
+  }
   if (running && !opening && !paused && !document.hidden) {
     s.elapsed += dt;
     const navigating = !!route || chart;
@@ -1556,6 +1856,7 @@ function tick(now) {
       moon.visible =
         !navigating;
     if (navigating) {
+      kit.hide();
       scene.background = space;
       scene.fog = null;
       sky.visible = false;
@@ -1637,19 +1938,43 @@ function tick(now) {
     } else {
       for (let remaining = dt; remaining > 0; remaining -= 1 / 60)
         physics(Math.min(remaining, 1 / 60));
-      if (Math.floor(s.elapsed / 45) > lastAge) {
-        const age = Math.min(4096, Math.floor(s.elapsed / 45));
+      if (Math.floor(s.elapsed / (s.journey ? 86400 : 45)) > lastAge) {
+        const age = Math.min(
+          4096,
+          Math.floor(s.elapsed / (s.journey ? 86400 : 45)),
+        );
         s.year = Math.max(s.year, age);
         w = history(resolve(c, s.id, s.reality), s.year);
         traffic();
       }
+      if (s.law === 3 && alt < 1050) {
+        alt = 1050;
+        velocity = 0;
+        auto = "";
+      }
       terrain.update(n, alt);
       camera();
       outpost.animate(s.elapsed, world.pos(n, alt));
+      actors?.userData.animate?.(s.elapsed, world.pos(n, alt));
     }
     if (!opening) {
       cam.updateMatrixWorld();
       ui();
+      if (!navigating && s.journey && !beat()) {
+        $("objective").textContent =
+          "Expedition complete · Survey nearby or choose a new star";
+      } else if (!navigating && s.journey && beat()) {
+        const goal = beat(),
+          p = mark();
+        $("objective").textContent =
+          goal.b.title +
+          " · " +
+          goal.b.site +
+          (p ? " · " + meters(dist(n, p)) : "") +
+          " · J / Story";
+        if (s.id === 2713)
+          $("title").textContent = "Lark · " + siteNames[s.reality];
+      }
       renderer.render(scene, cam);
       if ((elapsedSave += dt) > 2) {
         elapsedSave = 0;
@@ -1710,6 +2035,10 @@ canvas.onpointerup = (e) => {
 };
 canvas.onpointercancel = () => (drag = null);
 canvas.onwheel = (e) => {
+  if (kit.active) {
+    kit.adjust(e.deltaY);
+    return;
+  }
   if (chart) zoom = clamp(zoom * Math.exp(e.deltaY * 0.001), 0.4, 2);
   else if (status === "flight" && !route && !opening) {
     if (e.deltaY < 0 && alt <= 15) return;
@@ -1731,6 +2060,9 @@ window.onkeydown = (e) => {
     screen.gear();
     return;
   }
+  if (e.code === "KeyV" && !chart && !route) return perspective();
+  if (e.code === "KeyC" && !chart && !route) return optics();
+  if (e.code === "KeyJ" && s.journey && !chart && !route) return openJourney();
   if (e.code === "KeyJ") {
     journal();
     return;
@@ -1773,6 +2105,7 @@ async function start(state) {
   drag = null;
   prev = "";
   s = state;
+  kit.hide();
   c = catalog(s.seed);
   engine = createFactoryService(expedition(c));
   map.children[0].geometry.attributes.position.array.set(c.xyz);
@@ -1784,6 +2117,10 @@ async function start(state) {
   }
   running = true;
   storage = screen.ready;
+  if (s.journey?.choices.length === 0)
+    setTimeout(() => {
+      if (running && !paused) openJourney();
+    }, 800);
   save();
 }
 shell({
@@ -1791,9 +2128,13 @@ shell({
   settings,
   checkpoint: save,
   recover,
-  objective: () => mission().title,
+  objective: () =>
+    s.journey ? (beat()?.b.title ?? "Expedition complete") : mission().title,
   freeze(title = false) {
-    if (title) running = false;
+    if (title) {
+      running = false;
+      kit.hide();
+    }
     paused = true;
     keys.clear();
     drag = null;
