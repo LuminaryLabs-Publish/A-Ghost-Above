@@ -23,7 +23,7 @@ test('Kestrel · synthetic XR frame stream, loss of grip, reach, story, gravity 
   let scene,done=false,position=[1.8,0,0],tracked=true;
   const renderer={xr:{isPresenting:true,getReferenceSpace:()=>({})},render(world){scene=world}};
   const grip={pressed:false};
-  const right={handedness:'right',gripSpace:{},gamepad:{buttons:[grip]}};
+  const right={handedness:'right',gripSpace:{},gamepad:{buttons:[{pressed:false},grip]}};
   const pose=([x,y,z])=>({transform:{position:{x,y,z},orientation:{x:0,y:0,z:0,w:1}}});
   const frame={session:{inputSources:[right]},getViewerPose:()=>pose([0,0,0]),getPose:()=>tracked?pose(position):null};
   const app=awakening(s,renderer,{note(){},chime(){},save(){checkHold(s.hold,s)},finish(){done=true}});
@@ -48,10 +48,12 @@ test('Kestrel · synthetic XR frame stream, loss of grip, reach, story, gravity 
   for(let i=0;i<26&&!done;i++){
     const action=app.command();
     assert.ok(action,'expected reachable action');
-    target(action.id);
-    grip.pressed=true;tick();
+    const trigger=right.gamepad.buttons[0];
+    if(action.id==="handrail")position=[1.8,0,0];else target(action.id);
+    const control=action.id==="handrail"?trigger:grip;
+    control.pressed=true;tick();
     if(done)break;
-    grip.pressed=false;tick();
+    control.pressed=false;tick();
     await new Promise(r=>setImmediate(r));
     for(let j=0;j<200&&!app.command();j++)tick();
   }

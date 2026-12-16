@@ -141,7 +141,7 @@ export async function shell({
   function choose(rows, source) {
     show(
       "Choose a slot",
-      "Each slot retains five checkpoints, plus the protected final decision when available. Export older journeys before replacing them.",
+      "Choose an empty slot to keep existing saves.",
     );
     for (let id = 1; id <= 4; id++) {
       const taken = rows.find((v) => v.id === id);
@@ -153,12 +153,19 @@ export async function shell({
     button("Back", home);
   }
   function create(rows, storyMode = false) {
-    show("New game", "Choose the world you will leave behind.");
+    show(storyMode==="awakening"?"Kestrel":"New game");
     const name = field("Name", "Wayfarer"),
       seed = field("Universe", "Aster-17"),
       job = field("Background", "Surveyor", ["Surveyor", "Pilot", "Ecologist"]),
       mode = field("Difficulty", "Standard", ["Story", "Standard", "Frontier"]),
       reality = field("Reality", "A", storyMode ? ["A"] : ["A", "B", "C"]);
+    if(storyMode==="awakening"){
+      const details=document.createElement("details");
+      const heading=document.createElement("summary");
+      heading.textContent="Customize explorer";
+      details.append(heading,...contents.querySelectorAll("p"));
+      contents.append(details);
+    }
     button("Begin expedition", () => {
       if (
         !name.value.trim() ||
@@ -196,12 +203,14 @@ export async function shell({
     const rows = await records();
     show(
       "A Ghost Above",
-      rows.length ? summary(rows[0]) : "One sky. Three histories.",
+      rows.length ? rows[0].s.profile.name : "One sky. Three histories.",
     );
     if (rows.length) button("Continue", () => begin(rows[0].id, rows[0].s));
     button("Awakening · Kestrel", () => create(rows, "awakening"));
-    button("New journey · The Signal", () => create(rows, true));
-    button("New game", () => create(rows));
+    const alternatives=document.createElement("div");
+    alternatives.className="alternatives";
+    alternatives.append(button("New journey · The Signal", () => create(rows, true)),button("New game", () => create(rows)));
+    contents.append(alternatives);
     button("Load game", () => {
       show("Flight records", problem);
       for (const v of rows) button(summary(v), () => begin(v.id, v.s));

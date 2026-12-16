@@ -2026,7 +2026,7 @@ function tick(now,frame) {
       if(performance.now()>messageTime)$("note").textContent="";
       hold.step(dt,keys,frame);
       prompt();
-      vr.prompt(frame,currentAction()?.label??"",$("note").textContent);
+      vr.prompt(frame,(currentAction()?.label??"")+(hold?.choices()?"  · A/X next":""),$("note").textContent);
       if((elapsedSave+=dt)>2){elapsedSave=0;save()}
       return;
     }

@@ -37,6 +37,9 @@ export function immersive(renderer,button,note) {
   function prompt(frame,label,caption){
     if(!frame||!xr.isPresenting)return;
     const viewer=frame.getViewerPose(xr.getReferenceSpace());if(!viewer)return;
+    const detail=Array.from(frame.session.inputSources).some(s=>s.gamepad?.buttons[5]?.pressed);
+    if(!detail)caption='';
+    if(label)label=(label.startsWith('Release')?'':'◈  ')+label;
     const key=label+'|'+caption;
     if(key!==previous){
       previous=key;
@@ -77,7 +80,7 @@ export function immersive(renderer,button,note) {
     cycled=pressed;
     const action=actions[cursor];
     const caption=Array.from(panel.children).filter(n=>n.tagName!=='BUTTON').map(n=>n.textContent).join(' · ');
-    prompt(frame,action.textContent+'  ['+(cursor+1)+'/'+actions.length+']',caption.slice(-192));
+    prompt(frame,action.textContent+(actions.length>1?'  · A/X next':''),caption.slice(-192));
     controls(frame,dt,keys,{id:'dialog'},()=>action.click(),null,true);
   }
   function controls(frame,dt,keys,action,invoke,turn,dialog=false){

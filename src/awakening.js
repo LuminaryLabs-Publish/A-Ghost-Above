@@ -17,6 +17,7 @@ export function awakening(s,renderer,{save,finish,note,chime}) {
   const rotation=new T.Quaternion(), tracking=new T.Vector3(), vrEye=new T.PerspectiveCamera(70,1,.024,24);
   const origin=new T.Group();origin.add(vrEye);scene.add(origin);
   let side=null,selection=0,changing=false,approach=null,retired=false,down=false,cycle=false;
+  const assisted=new Set();
   const choice=()=>s.journey.choices.length;
   const beat=()=>story.data.beats[choice()];
   function describe(){
@@ -156,7 +157,12 @@ export function awakening(s,renderer,{save,finish,note,chime}) {
       origin.position.fromArray(a.eye);
       const id=describe()[0],p=point(id);
       for(const name of hands){
-        const h=input.hands[name];if(!h.tracked)continue;
+        const h=input.hands[name];
+        if(!h.tracked){assisted.delete(name);continue}
+        // Keep a trigger selection through the release frame even if aim drifts.
+        if(h.pressed&&h.intent==='select')assisted.add(name);
+        const usePrompt=assisted.has(name);
+        if(!h.pressed)assisted.delete(name);
         h.position=vector(h.position).add(origin.position).toArray();
         const direct=vector(h.position).distanceTo(p)<.24;
         const ray=h.ray??h;
@@ -164,7 +170,7 @@ export function awakening(s,renderer,{save,finish,note,chime}) {
         const sight=vector(ray.position);
         if(h.ray)sight.add(origin.position);
         const aligned=new T.Ray(sight,dir).distanceToPoint(p)<Math.max(.2,sight.distanceTo(p)*.105);
-        h.targetId=direct||aligned||side===name?id:null;
+        h.targetId=usePrompt||direct||aligned||side===name?id:null;
         h.intent=id==='orange'?'grab':'select';
         h.method=direct?'direct':'ray';
         if(!side&&!approach&&h.targetId){
@@ -213,6 +219,7 @@ export function awakening(s,renderer,{save,finish,note,chime}) {
   }
   function suspend(){
     if(side)release();
+    assisted.clear();
     rig.suspend();rig.resume();
   }
   return {step,glance,command,cycleChoice,choices,narrate,suspend,

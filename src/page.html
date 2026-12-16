@@ -279,6 +279,9 @@ body[data-playing="false"] :is(#other-choice,#enter-vr),body:has(dialog[open]) :
 body[data-view="hold"] :is(#cross,#mark){display:none}
 body[data-view="hold"] #note{width:max-content;max-width:min(87vw,540px);font:500 clamp(14px,2vw,18px)/1.48 system-ui;top:14%;text-align:center;white-space:normal;background:#051120ce;border:0}
 body[data-view="hold"] #note:empty{display:none}
+#panel .alternatives{display:flex;gap:8px}
+#panel .alternatives button{width:auto;flex:1;font-size:14px;padding:10px;background:#10212b;color:white}
+#contents summary{cursor:pointer;padding:14px 0;color:#bfdae6}
 </style>
   </head>
   <body data-playing="false">
