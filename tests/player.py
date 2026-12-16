@@ -5,6 +5,7 @@ Use {"click":"New game"}, {"fill":["Name","Aster"]}, {"drag":[0,35]},
 {"key":"Escape"}, {"reload":true}, {"observe":true}, {"quit":true}.
 """
 from playwright.sync_api import sync_playwright
+from controls import action
 import json, time, sys, os, pathlib, hashlib, datetime
 path=pathlib.Path(sys.argv[1]).resolve()
 mode=sys.argv[2]
@@ -28,7 +29,9 @@ def status(p):
 def drive(p,a):
     seconds=float(a.get("seconds",.12))
     if not .01<=seconds<=8: raise ValueError("Use a short intentional action")
-    if "click" in a:p.get_by_role("button",name=a["click"],exact=True).click()
+    if "click" in a:
+        visible=p.get_by_role("button",name=a["click"],exact=True)
+        (visible if visible.is_visible() else action(p,a["click"])).click()
     elif "fill" in a:p.get_by_label(a["fill"][0],exact=True).fill(str(a["fill"][1]))
     elif "key" in a:p.keyboard.press(a["key"])
     elif "drag" in a:

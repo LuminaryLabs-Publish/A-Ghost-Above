@@ -1,0 +1,17 @@
+{
+  "kind": "producer",
+  "id": "kestrel",
+  "version": "1",
+  "inputs": {"universe": "string", "detail": "integer"},
+  "outputs": {"station": "object"},
+  "steps": [
+    {"id": "yard", "use": "fitStation", "version": "1", "bind": {
+      "universe": "input.universe", "detail": "input.detail"
+    }},
+    {"id": "hull", "use": "assembleStation", "version": "1", "bind": {
+      "recipe": "yard.recipe"
+    }}
+  ],
+  "publish": {"station": "hull.station"},
+  "data": {"ship": "Kestrel", "kit": "interior", "wear": 0.46, "gravity": 1, "value": 0.5}
+}

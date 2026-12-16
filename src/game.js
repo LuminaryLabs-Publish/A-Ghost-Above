@@ -1,3 +1,4 @@
+import { pilotStation } from "./station.js";
 import { localStudy } from "./outings.js";
 import { valley } from "./valley.js";
 import { company } from "./company.js";
@@ -19,7 +20,7 @@ import {
   noise,
 } from "./geo.js";
 import { landscape, dispose } from "./landscape.js";
-import { solid, ship, station } from "./models.js";
+import { solid, ship, station as fieldStation } from "./models.js";
 const $ = (id) => document.getElementById(id);
 window.addEventListener("error", (e) => {
   $("note").textContent = "Flight interrupted. Reload to resume. " + e.message;
@@ -284,7 +285,7 @@ function traffic() {
     dispose(outpost.village);
   }
   lastAge = Math.floor(s.elapsed / (s.journey ? 86400 : 45));
-  outpost = station(planet, w, world, s, region, engine);
+  outpost = fieldStation(planet, w, world, s, region, engine);
   decorate(outpost.village, world, s.profile);
 }
 async function enter(id, r, first = false, crossing = false) {
@@ -546,6 +547,7 @@ function land() {
   hud();
 }
 function act() {
+  station.sit();
   if (s.tether) return note("Return to Rain to board Kestrel");
   if (status === "flight") {
     land();
@@ -639,6 +641,7 @@ function guide(next) {
   hud();
 }
 function toggleChart() {
+  station.sit();
   if (status !== "flight" || route || opening) return;
   if (alt < 1000 && !chart) {
     note("Ascend above 1 km to navigate");
@@ -803,7 +806,135 @@ function button(label, cb, hold) {
   } else b.onclick = cb;
   $(hold ? "nav" : "actions").append(b);
 }
-const kit = instruments(scene, cam);
+const station = pilotStation(renderer, KESTREL_SOURCE);
+const kit = instruments(scene, cam, station);
+// Physical controls, keys, touch and the optional flight log all resolve to
+// available actions from the current scene. No clone of the flight simulation.
+const use=$('use'), controls=$('controls'), deck=$('deck');
+let focus=null, eTap=null;
+if(matchMedia('(pointer:coarse)').matches)use.querySelector('kbd').textContent='Use';
+const actionByName = pattern=>Array.from($('actions').querySelectorAll('button')).find(b=>pattern.test(b.textContent));
+const activeUI=()=>running&&!opening&&!paused&&!document.querySelector('dialog[open]');
+function drawer(open){
+  deck.hidden=!open;
+  controls.setAttribute('aria-expanded',String(open));
+  controls.textContent=open?'×':'☰';
+  focus=null;eTap=null;
+  if(!open && deck.contains(document.activeElement))document.activeElement.blur();
+  if(open)deck.scrollTop=0;
+}
+controls.onclick=()=>{if(activeUI())drawer(deck.hidden)};
+deck.addEventListener('click',e=>{
+  if(e.target.closest('#actions button'))drawer(false);
+},true);
+function inspect(){
+  if(status==='foot'||chart||route||kit.active||station.cabin||s.journey?.choices.length<4||s.view!=='inside')return;
+  if(station.inspecting)station.sit();
+  else {station.inspect();note('Drag across the panel · H or Use to return',2600)}
+  drawer(false);keys.clear();hud();
+}
+function cabin(){
+  if(status==='foot'||chart||route||kit.active||s.journey?.choices.length<4)return;
+  if(station.cabin)station.sit();
+  else {station.stand();s.view='inside';motion=[0,0,0];velocity=0;manual()}
+  drawer(false);keys.clear();hud();
+}
+function currentAction(){
+  const task=(id,label,run)=>({id,label,run});
+  const from=(id,match,caption)=>{
+    const b=actionByName(match);
+    return b?task(id,caption??b.textContent,()=>b.click()):null;
+  };
+  if(station.atDoor && status==='parked' && !s.tether){
+    if(station.doorOpen)return task('gear','Exit ship',act);
+    return task('gear','Open airlock',()=>station.openDoor());
+  }
+  if(station.cabin)return station.cabin.z<1.31?
+    task('gear','Pilot seat',cabin):
+    task('gear','Approach pilot seat',()=>{station.cabin.yaw=0;station.cabin.z=Math.max(.74,station.cabin.z-.88)});
+  if(route||chart)return task('chart',chart?'Star chart':'Flight controls',()=>drawer(true));
+  const dest=s.journey?beat():null;
+  if(kit.active){
+    if(dest?.b.zone==='scope'&&kit.lock?.site)return task('story',dest.b.site,openJourney);
+    return kit.lock?from('scope',/^Pin sighting$/):from('scope',/^Lower scope$/);
+  }
+  if(dest?.b.zone==='cabin' && !requirement(dest))return task('story',dest.b.site,openJourney);
+  if(focus&&station.active){
+    const chosen={
+      window:()=>task('window','Canopy filter',()=>note(station.shade()?'Filter engaged':'Filter clear',1100)),
+      scope:()=>from('scope',/^CosmoScope$/),
+      chart:()=>from('chart',/^Star chart$/)??from('chart',/^Ascend to orbit$/),
+      survey:()=>from('survey',/^Survey$/),
+      shift:()=>from('shift',/^Shift to /),
+      cruise:()=>from('cruise',/^Free cruise$/),
+      view:()=>from('view',/^Change view$/),
+      journal:()=>from('journal',/^Journal$/),
+      story:()=>from('story',/^Story$|^Accept transmission$/),
+      seat:()=>task('seat','Passenger aisle',cabin),
+      power:()=>task('power','Cabin lights',()=>{note(station.illuminate()?'Lights up':'Lights dimmed',1100)}),
+      lighting:()=>task('lighting','Cabin lights',()=>note(station.illuminate()?'Lights up':'Lights dimmed',1100)),
+      throttle:()=>from('throttle',/^Take off$|^Ascend to orbit$|^Stop approach$/) ??
+        task('throttle','Throttle',()=>{keys.add('KeyW');setTimeout(()=>keys.delete('KeyW'),550)}),
+      stick:()=>task('stick','Level flight',()=>{roll=look=0;manual()}),
+      gear:()=>from('gear',/^Land here$|^Exit ship$|^Stop approach$|^Descend to surface$/)
+    }[focus.id]?.();
+    if(chosen)return chosen;
+  }
+  if(station.inspecting)return task('chart','Return to pilot view',inspect);
+  if(status==='foot'){
+    if(dest&&!requirement(dest))return task('story',dest.b.site,openJourney);
+    const localAction=from('story',/^Record echo$|^Reconcile timelines$|^Return to Rain$|^Report findings$|^Meet surveyor$/);
+    if(localAction)return localAction;
+    const job=destination()?.job;
+    const stage=mission().i;
+    const b=Array.from($('actions').children).find(x=>x.textContent===job||(stage>0&&stage<8&&x.textContent===objective(region,stage)));
+    if(b)return task('survey',b.textContent,()=>b.click());
+    return from('gear',/^Board ship$/)??from('survey',/^Scan$|^Restore grove$|^Place relay$|^Plant seed$|^Read beacon$|^File research$/)??
+      from('story',/^Face landmark$|^Face objective$|^Face signal$/);
+  }
+  if(dest?.b.zone==='scope')return from('scope',/^CosmoScope$/);
+  if(dest?.orbit&&!requirement(dest))return task('story',dest.b.site,openJourney);
+  if(status==='parked')return from('gear',/^Exit ship$/);
+  return from('gear',/^Descend to surface$|^Stop approach$|^Land here$/)??from('chart',/^Star chart$/);
+}
+const paths={
+  gear:'M4 16v3h16v-3M12 3v12m-5-5 5 5 5-5',
+  scope:'M2 12h6m8 0h6M12 2v6m0 8v6M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0',
+  chart:'M12 2 3 21l9-5 9 5z', story:'M4 4h16v12h-9l-5 4v-4H4z',
+  power:'M12 2v10M6 5a9 9 0 1 0 12 0',
+  target:'M12 2 22 12 12 22 2 12Z'
+};
+function prompt(){
+  document.body.dataset.view=station.cabin?'cabin':s.view;
+  const a=activeUI()&&deck.hidden?currentAction():null;
+  use.hidden=!a;
+  if(!a)return;
+  if(use.dataset.id!==a.id||use.querySelector('b').textContent!==a.label){
+    use.dataset.id=a.id;
+    use.querySelector('path').setAttribute('d',paths[a.id]??paths.target);
+    use.querySelector('b').textContent=a.label;
+    use.setAttribute('aria-label',a.label+' · Use');
+  }
+  const anchored=!!(focus&&focus.id===a.id&&station.active);
+  use.style.left=anchored?clamp(focus.x,use.offsetWidth/2+8,innerWidth-use.offsetWidth/2-8)+'px':'';
+  use.style.bottom=anchored?clamp(innerHeight-focus.y+23,15,innerHeight-75)+'px':'';
+}
+function operate(){
+  if(!activeUI()||!deck.hidden)return;
+  const a=currentAction();
+  if(!a)return;
+  focus=null;station.press(a.id);if(station.inspecting&&a.run!==inspect&&a.id!=='power'){station.sit();hud()}a.run();prompt();
+}
+use.onclick=operate;
+function pointAt(x,y){
+  if(!activeUI()||!deck.hidden||!station.active)return;
+  const id=station.pick(x,y);
+  // Keep the label still as a pointer travels from the part to Use.
+  if(focus && (id===focus.id||!id) && Math.abs(x-focus.x)<=use.offsetWidth/2+4 && y<=focus.y+3 && y>=focus.y-84)return;
+  focus=id?{id,x,y}:null;prompt();
+}
+
+
 function beat() {
   return s.journey
     ? (destinationOf(s.journey.choices.length) ?? aftermath())
@@ -937,6 +1068,7 @@ const openJourney = panel({
   },
   state: () => s,
   freeze() {
+    drawer(false);
     paused = true;
     keys.clear();
     drag = null;
@@ -971,18 +1103,22 @@ const openJourney = panel({
   },
 });
 function optics() {
+  station.sit();focus=null;
   kit.lens(!kit.active);
   hud();
 }
 function perspective() {
+  station.sit();focus=null;
   s.view =
-    (s.view ?? (status === "foot" ? "inside" : "outside")) === "inside"
+    (s.view ?? "inside") === "inside"
       ? "outside"
       : "inside";
   hud();
 }
 function tools(a) {
   if (chart || route) return;
+  if (status !== "foot" && !kit.active && !(s.journey?.choices.length < 4)) a(station.cabin ? "Return to seat" : "Walk cabin",cabin);
+  if(status!=="foot"&&s.view==="inside"&&!kit.active&&!(s.journey?.choices.length<4))a(station.inspecting?"Return to pilot view":"Inspect panel",inspect);
   a("Survey", () =>
     localStudy(s, world, w, n, status === "foot", face, note, save),
   );
@@ -1026,6 +1162,12 @@ function hud() {
   $("actions").replaceChildren();
   $("nav").replaceChildren();
   const a = button;
+  if (station.cabin) {
+    a("Return to seat",cabin);
+    if(status==="parked"&&!s.tether)a("Face airlock",()=>station.turnAft());
+    a("Walk",null,"KeyW"); a("Back",null,"KeyS");
+    a("Journal",journal); a("Menu",()=>screen.pause());return;
+  }
   if (route) {
     a(route.paused ? "Resume" : "Brake", () => {
       route.paused = !route.paused;
@@ -1330,7 +1472,11 @@ function ui() {
           : alt > 55
             ? "Drag to aim · W thrust · X brake · R level · Ctrl descend · M chart"
             : "Move to clear ground · E to land · Space climbs · Drag to steer";
-  $("cross").textContent = foot ? "＋" : "";
+  if(station.cabin){
+    $("phase").textContent="PASSENGER AISLE";
+    $("tip").textContent="Drag to look around · W/S walk · B return to seat";
+  }
+  $("cross").textContent = foot ? "·" : "";
   const mark = $("mark");
   mark.textContent = "";
   if (!chart && !route && alt < 360) {
@@ -1531,6 +1677,8 @@ function swimming() {
   return status === "foot" && world.elevation(n) < -0.6;
 }
 function physics(dt) {
+  if(station.cabin){ station.walk(dt,keys);return; }
+  if(station.inspecting&&!auto)return;
   if (status === "parked") return;
   const foot = status === "foot",
     p = s.profile,
@@ -1612,6 +1760,7 @@ function physics(dt) {
       }
       return;
     }
+    if (held("KeyE") && eTap) eTap.sampled = true;
     roll += (held("KeyQ") - held("KeyE")) * dt * 1.6;
     if (settings.assist === "Stabilize") roll *= Math.exp(-dt * 2);
     if (held("KeyR")) roll = look = 0;
@@ -1712,7 +1861,7 @@ function physics(dt) {
     f = b;
   }
 }
-function camera() {
+function camera(dt=1/60) {
   const up = n,
     base = world.pos(n, alt),
     foot = status === "foot";
@@ -1795,6 +1944,9 @@ function camera() {
   air.material.uniforms.opacity.value = 1 - atmosphere;
   air.visible = alt > 560;
   ambient.intensity = 0.7 + light;
+  station.update({inside:s.view==="inside",cabin:!!s.journey&&s.journey.choices.length<4&&!foot,scope:kit.active,foot,keys,dt,light,
+    state:{alt,speed:status==='parked'?0:auto?Math.abs(velocity):moveSpeed,drive:s.profile.drive,hull:s.profile.hull,auto,reality:s.reality,parked:status==="parked",roll,elapsed:s.elapsed},
+    worldCamera:cam,solar:sun.position});
   const mist = Math.exp(-(((alt - 600) / 100) ** 2));
   const tint = new T.Color(0x8ec6e0)
     .multiplyScalar(light)
@@ -1840,6 +1992,7 @@ function tick(now) {
     if (status === "foot")
       actors?.userData.animate?.(now / 1000, world.pos(n, alt));
     renderer.render(scene, cam);
+    station.draw();
   }
   if (running && !opening && !paused && !document.hidden) {
     s.elapsed += dt;
@@ -1953,7 +2106,7 @@ function tick(now) {
         auto = "";
       }
       terrain.update(n, alt);
-      camera();
+      camera(dt);
       outpost.animate(s.elapsed, world.pos(n, alt));
       actors?.userData.animate?.(s.elapsed, world.pos(n, alt));
     }
@@ -1975,7 +2128,9 @@ function tick(now) {
         if (s.id === 2713)
           $("title").textContent = "Lark · " + siteNames[s.reality];
       }
+      prompt();
       renderer.render(scene, cam);
+      station.draw();
       if ((elapsedSave += dt) > 2) {
         elapsedSave = 0;
         save();
@@ -1985,14 +2140,19 @@ function tick(now) {
   requestAnimationFrame(tick);
 }
 canvas.onpointerdown = (e) => {
+  if(!activeUI())return;
+  if(!deck.hidden){drawer(false);return;}
+  focus=null;
   drag = [e.clientX, e.clientY, e.clientX, e.clientY];
   canvas.setPointerCapture(e.pointerId);
 };
 canvas.onpointermove = (e) => {
+  if(!drag&&e.pointerType==="mouse"){pointAt(e.clientX,e.clientY);return;}
   if (!drag || opening || (route && !route.free) || paused) return;
   const dx = e.clientX - drag[0],
     dy = e.clientY - drag[1];
-  if (route?.free) {
+  if(station.cabin||station.inspecting)station.glance(dx,dy);
+  else if (route?.free) {
     freeStep(route, 0, dx * 0.005, -dy * 0.005, 0, 0, 0, false, false);
   } else if (chart) {
     rotation -= dx * 0.006;
@@ -2011,6 +2171,7 @@ canvas.onpointermove = (e) => {
   drag[1] = e.clientY;
 };
 canvas.onpointerup = (e) => {
+  if(drag&&!chart&&Math.hypot(e.clientX-drag[2],e.clientY-drag[3])<6)pointAt(e.clientX,e.clientY);
   if (
     chart &&
     drag &&
@@ -2035,6 +2196,7 @@ canvas.onpointerup = (e) => {
 };
 canvas.onpointercancel = () => (drag = null);
 canvas.onwheel = (e) => {
+  if(!activeUI()||station.cabin||station.inspecting)return;
   if (kit.active) {
     kit.adjust(e.deltaY);
     return;
@@ -2048,14 +2210,35 @@ canvas.onwheel = (e) => {
   }
 };
 window.onkeydown = (e) => {
-  if (opening || paused || e.target.tagName === "INPUT") return;
+  if(!activeUI())return;
+  if(e.code==="Escape"){
+    if(!deck.hidden){e.preventDefault();drawer(false);return}
+    if(kit.active){e.preventDefault();optics();return}
+    if(station.inspecting){e.preventDefault();inspect();return}
+    if(station.cabin){e.preventDefault();cabin();return}
+    e.preventDefault();screen.pause();return;
+  }
+  if(e.target.tagName==="INPUT")return;
+  if(e.code==="Tab" && (deck.hidden||e.target===document.body||e.target===controls)){
+    e.preventDefault(); if(!e.repeat)drawer(deck.hidden);return;
+  }
   if (["Space", "ArrowUp", "ArrowDown"].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
-  keys.add(e.code);
-  if (e.code === "Escape") {
-    screen.pause();
+  if(e.code==="KeyH"){inspect();return}
+  if(e.code==="KeyB"){cabin();return}
+  if(e.code==="KeyE"&&!route&&!chart){
+    if(!deck.hidden)return;
+    const a=currentAction();
+    const heldEvent={time:e.timeStamp,label:a?.label,sampled:false};
+    eTap=heldEvent;
+    setTimeout(()=>{
+      if(eTap===heldEvent&&activeUI()&&!station.cabin&&!station.inspecting)keys.add("KeyE");
+    },200);
     return;
   }
+  keys.add(e.code);
+  if(e.code==="KeyF"&&!chart&&!route){operate();return}
+  if(station.cabin)return;
   if (e.code === "KeyI") {
     screen.gear();
     return;
@@ -2073,28 +2256,29 @@ window.onkeydown = (e) => {
     return;
   }
   if (route || chart) return;
-  if (e.code === "KeyE") act();
-  if (e.code === "KeyF") {
-    const labels = [
-      "Record echo",
-      "Reconcile timelines",
-      "Meet surveyor",
-      "Report findings",
-      destination()?.job,
-      objective(region, mission().i),
-    ];
-    const b = [...$("actions").children].find((el) =>
-      labels.includes(el.textContent),
-    );
-    if (b) b.click();
-    else act();
-  }
-
   if (e.code === "Space" && status === "foot" && !swimming() && bounce === 0)
     velocity = 5.7;
 };
-window.onkeyup = (e) => keys.delete(e.code);
+window.onkeyup = e=>{
+  keys.delete(e.code);
+  if(e.code==="KeyE"&&eTap){
+    const tap=eTap;eTap=null;
+    const duration=e.timeStamp-tap.time;
+    if(!activeUI())return;
+    if(duration<200){
+      if(!tap.sampled&&tap.label===currentAction()?.label)operate();
+    } else if(!tap.sampled&&status==="flight"&&!station.cabin&&!station.inspecting&&
+        !chart&&!route&&!auto&&!keys.has("KeyR")&&!keys.has("KeyQ")){
+      // A busy renderer can receive both events between physics frames.
+      // Apply at most one bounded flight step, only if no frame saw this hold.
+      const dt=Math.min(.25,(duration-200)/1000);
+      roll-=dt*1.6;
+      if(settings.assist==="Stabilize")roll*=Math.exp(-dt*2);
+    }
+  }
+};
 window.onblur = () => {
+  focus=null;eTap=null;
   keys.clear();
   drag = null;
   save();
@@ -2105,7 +2289,9 @@ async function start(state) {
   drag = null;
   prev = "";
   s = state;
-  kit.hide();
+  s.view=s.view==="outside"?"outside":"inside";
+  drawer(false); kit.hide();
+  await station.prepare(s.seed,settings.quality==="Eco"?1:0);
   c = catalog(s.seed);
   engine = createFactoryService(expedition(c));
   map.children[0].geometry.attributes.position.array.set(c.xyz);
@@ -2116,6 +2302,7 @@ async function start(state) {
     opening = false;
   }
   running = true;
+  document.body.dataset.playing="true";
   storage = screen.ready;
   if (s.journey?.choices.length === 0)
     setTimeout(() => {
@@ -2131,8 +2318,10 @@ shell({
   objective: () =>
     s.journey ? (beat()?.b.title ?? "Expedition complete") : mission().title,
   freeze(title = false) {
+    drawer(false);
     if (title) {
       running = false;
+      document.body.dataset.playing="false";
       kit.hide();
     }
     paused = true;

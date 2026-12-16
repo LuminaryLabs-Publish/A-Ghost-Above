@@ -1,6 +1,7 @@
 """Feedback-driven field pilot. Only visible player controls and HUD are exposed."""
 import json, re, time, datetime, hashlib, pathlib, os, sys, math, random
 from playwright.sync_api import sync_playwright
+from controls import action, reveal
 url='https://luminarylabs-publish.github.io/A-Ghost-Above/'
 def utc():return datetime.datetime.now(datetime.timezone.utc).isoformat()
 def distance(text):
@@ -37,6 +38,7 @@ class Pilot:
     def close(self):
         self.emit(kind='end',credits=self.credit,errors=self.errors[:10]);self.ctx.close()
     def see(self):
+        reveal(self.p)
         return self.p.evaluate("""() => {
           const dlg=document.querySelector('dialog[open]'), scope=dlg||document;
           const t=id=>document.getElementById(id).innerText;
@@ -57,7 +59,7 @@ class Pilot:
         return after
     def click(self,name,why="interact"):
         b=self.see()
-        self.p.get_by_role('button',name=name,exact=True).click()
+        action(self.p,name).click()
         self.p.wait_for_timeout(420)
         return self.record(why,name,b)
     def keys(self,keys,seconds,why,until=None):
@@ -83,7 +85,11 @@ class Pilot:
         self.credit[self.scenario]=self.credit.get(self.scenario,0)+total
         return self.record(why,keys,s,total)
     def drag(self,x,y,why):
-        b=self.see();m=self.p.mouse;m.move(418,252);m.down()
+        b=self.see()
+        # A pointer down outside the open drawer dismisses it without turning.
+        toggle=self.p.locator('#controls[aria-expanded="true"]:visible')
+        if toggle.is_visible():toggle.click()
+        m=self.p.mouse;m.move(418,252);m.down()
         try:m.move(418+x,252+y,steps=4)
         finally:m.up()
         self.p.wait_for_timeout(250)
@@ -100,7 +106,7 @@ class Pilot:
         self.p.get_by_label("Universe",exact=True).fill(seed)
         self.click("Begin expedition","confirm universe")
         self.click("Empty slot "+str(slot),"start independent expedition")
-        self.p.get_by_role("button",name="Descend to surface",exact=True).wait_for()
+        action(self.p,"Descend to surface")
         self.p.wait_for_timeout(700);self.shot("new flight")
     def height(self):
         return distance(self.see()['stats'])

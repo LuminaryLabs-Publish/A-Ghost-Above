@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: LuminaryLabs-Dev/NexusFactory-Kits
-          ref: 75bc5c509dd078407f257a23c727498c655e6885
+          ref: e3a5ae4c1c9af86966476237090bc846f1f4bd93
           path: NexusFactory-Kits
           persist-credentials: false
       - uses: actions/setup-node@v4

@@ -3,10 +3,11 @@ Each decision names the destination or action and its rationale. No game hooks.
 E.g. [["mode","onboarding"],["new","Aster-17",1],["click","Accept transmission"]]
 """
 from field import *
+from controls import action
 import traceback
 class Expedition(Pilot):
     def wait(self,label):
-        self.p.get_by_role("button",name=label,exact=True).wait_for(timeout=50000)
+        action(self.p,label,50000)
         self.p.wait_for_timeout(450)
     def walk(self,names,face="Face objective",sprint=False):
         for turn in range(36):
@@ -95,6 +96,7 @@ class Expedition(Pilot):
         self.p.get_by_label(label,exact=True).select_option(label=value)
     def star(self,num):
         self.click("Star chart")
+        self.wait("Locate")
         self.p.locator("#actions input").fill(str(num));self.click("Locate","select stellar destination")
         self.click("Fly to system","start transfer")
     def mode(self,name):self.scenario=name

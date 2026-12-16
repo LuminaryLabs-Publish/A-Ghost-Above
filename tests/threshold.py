@@ -1,4 +1,5 @@
 from playwright.sync_api import sync_playwright
+from controls import action as button, reveal
 import os,sys,time,pathlib,re,json,hashlib,math,traceback
 root=pathlib.Path(sys.argv[2])
 root.mkdir(exist_ok=True,parents=True)
@@ -15,16 +16,17 @@ with sync_playwright() as pw:
  p.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
  p.set_default_timeout(45000)
  def snap(n):p.screenshot(type="jpeg",path=str(root/(n+'.jpg')),quality=79)
- def btn(n):return p.get_by_role('button',name=n,exact=True)
- def wait(n):btn(n).wait_for()
+ def wait(n):return button(p,n,45000)
  def action(n):
   global active
-  wait(n)
+  target=wait(n)
   t=time.monotonic()
-  btn(n).click()
+  target.click()
   active+=min(time.monotonic()-t,1)
   print(round(active,1),n,flush=True)
- def objective():return p.locator('#objective').inner_text()
+ def objective():
+  reveal(p)
+  return p.locator('#objective:visible').inner_text()
  def approach():
   global active
   for i in range(55):
@@ -33,13 +35,15 @@ with sync_playwright() as pw:
    if d<5.5:return
    action("Face landmark")
    key=('a' if i%2 else 'd') if i%5==4 else 'w'
-   t=time.monotonic()
    p.keyboard.down(key)
-   p.wait_for_timeout(740 if key!='w' else min(3400,145*d))
-   p.keyboard.up(key)
+   t=time.monotonic()
+   try:p.wait_for_timeout(740 if key!='w' else min(3400,145*d))
+   finally:p.keyboard.up(key)
+   held=time.monotonic()-t
    p.wait_for_timeout(160)
-   if line!=objective():active+=time.monotonic()-t-.16
-   print(objective())
+   current=objective()
+   if line!=current:active+=held
+   print(current)
   raise RuntimeError('No path')
  try:
   p.goto(url);action('New journey · The Signal');action('Begin expedition');action('Empty slot 1')
@@ -52,6 +56,7 @@ with sync_playwright() as pw:
   for i,a in enumerate(['Dry the sail','Bring the pencil','Lift the nest to safety','Repair the wheel','Tie the lace to the handle','Hold the crossing ring','Fit the hinges']):
    approach();action('Story');wait(a);snap('scene'+str(i));action(a);action('Resume exploration')
    p.wait_for_timeout(850)
+  reveal(p)
   assert 'REALITY B' in p.locator('body').inner_text()
   action('Menu');action('Save and return to main menu');wait('Continue');p.reload();action('Continue')
   wait('Return to Rain');snap('restored');action('Return to Rain');wait('Face signal')

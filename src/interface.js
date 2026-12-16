@@ -236,7 +236,7 @@ export async function shell({
   function options(done) {
     show(
       "Settings",
-      "Drag to aim · W/S thrust · A/D strafe · Q/E roll · Space climb · Ctrl descend · X brake · Shift boost · F interact · M map · J log · I gear · Esc pause",
+      "Focus a control and press F or tap Use. Tab opens Controls. H inspects the panel, B walks the cabin, C raises the scope, V changes view. Drag to aim. W/S thrust, A/D strafe, Q/hold E roll, Space climbs, Ctrl descends, X brakes, Shift boosts. M map, J log, I gear, Esc pause.",
     );
     const quality = field("Graphics", settings.quality, ["Eco", "Full"]),
       audio = field("Sound", settings.sound, ["On", "Off"]),

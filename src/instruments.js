@@ -3,110 +3,24 @@ import { solid } from "./models.js";
 import { V, clamp } from "./geo.js";
 
 // All flight instruments are camera-relative. The person remains in the body frame.
-export function instruments(scene, cam) {
-  const cockpit = new T.Group(),
-    walker = new T.Group(),
-    cabin = new T.Group(),
+export function instruments(scene, cam, station) {
+  const walker = new T.Group(),
     marker = new T.Group();
   scene.add(cam, walker, marker);
-  cam.add(cockpit, cabin);
+
   const box = (p, c, x, y, z, a, b, d, lit = true) =>
     solid(p, new T.BoxGeometry(a, b, d), c, x, y, z, lit);
   const rail = 0x38485b,
     trim = 0xc48747;
   for (const side of [-1, 1]) {
-    box(
-      cockpit,
-      rail,
-      side * 0.65,
-      0,
-      -0.92,
-      0.075,
-      2,
-      0.11,
-      false,
-    ).rotation.z = side * 0.28;
-    box(
-      cockpit,
-      trim,
-      side * 0.615,
-      0,
-      -0.89,
-      0.007,
-      2,
-      0.03,
-      false,
-    ).rotation.z = side * 0.28;
-    for (let i = 0; i < 6; i++)
-      box(
-        cockpit,
-        i === 1 ? 0xffbe6a : 0x82c9d0,
-        side * (0.09 + i * 0.068),
-        -0.366,
-        -0.77,
-        0.04,
-        0.012,
-        0.014,
-        false,
-      );
     const leg = box(walker, 0x273448, side * 0.13, 0.43, 0, 0.18, 0.85, 0.2);
     leg.name = "leg" + side;
     box(walker, 0xcc713d, side * 0.34, 1.08, 0, 0.155, 0.62, 0.22);
-    box(cabin, 0x162130, side * 1.5, 0, -1.7, 0.08, 4, 4);
-    for (let j = 0; j < 4; j++) {
-      box(cabin, 0x43526b, side * 1.32, -0.16, -0.8 - j * 0.88, 0.4, 2.4, 0.75);
-      box(
-        cabin,
-        0x9cdbda,
-        side * 1.11,
-        0.41,
-        -0.8 - j * 0.88,
-        0.05,
-        0.035,
-        0.62,
-        false,
-      );
-    }
   }
-  box(cockpit, 0x17222d, 0, -0.49, -0.8, 2, 0.24, 0.16, false);
   box(walker, 0xc16a36, 0, 1.11, 0, 0.51, 0.66, 0.33);
   box(walker, rail, 0, 1.12, 0.21, 0.37, 0.48, 0.22);
   solid(walker, new T.SphereGeometry(0.244, 18, 14), 0xdecead, 0, 1.66, 0);
   box(walker, 0x172736, 0, 1.68, -0.175, 0.34, 0.145, 0.14);
-  for (let j = 0; j < 5; j++) {
-    const ring = solid(
-      cabin,
-      new T.TorusGeometry(1.55, 0.075, 8, 8),
-      rail,
-      0,
-      0,
-      -0.8 - j * 0.85,
-    );
-    ring.rotation.z = Math.PI / 8;
-  }
-  box(cabin, 0x1a2733, 0, -0.69, -1.88, 3, 0.13, 4);
-  const lamp = new T.PointLight(0xffd6a3, 2.1, 4);
-  lamp.position.set(-0.22, 0.34, -0.45);
-  cabin.add(lamp);
-  const fruit = new T.Group();
-  cabin.add(fruit);
-  solid(fruit, new T.SphereGeometry(0.128, 30, 18), 0xf57a15);
-  for (let j = 0; j < 4; j++)
-    solid(
-      fruit,
-      new T.TorusGeometry(0.128, 0.0027, 5, 42),
-      0x321c15,
-    ).rotation.y = (Math.PI * j) / 4;
-  box(fruit, 0xcbb47f, 0.142, 0.046, 0, 0.09, 0.06, 0.005);
-  solid(
-    cabin,
-    new T.TorusGeometry(0.095, 0.012, 8, 32),
-    0xffc448,
-    0.32,
-    -0.16,
-    -0.68,
-    false,
-  );
   solid(
     marker,
     new T.TorusGeometry(0.37, 0.022, 6, 28),
@@ -124,7 +38,7 @@ export function instruments(scene, cam) {
   document.body.append(bezel);
   const info = document.createElement("span");
   info.style.cssText =
-    "position:absolute;top:63%;font:14px monospace;background:#08141dc9;padding:9px;border-radius:3px";
+    "position:absolute;top:63%;max-width:88vw;text-align:center;font:clamp(11px,1.5vw,16px) monospace;background:#08141dc9;padding:9px;border-radius:3px";
   bezel.append(info);
   bezel.style.display = "none";
   let focus = 2,
@@ -134,6 +48,7 @@ export function instruments(scene, cam) {
   function lens(on) {
     scope = on;
     lock = null;
+    cam.clearViewOffset();
     bezel.style.display = scope ? "grid" : "none";
     cam.fov = scope ? [48, 40, 30, 23, 18, 10][focus] : original;
     cam.updateProjectionMatrix();
@@ -153,12 +68,24 @@ export function instruments(scene, cam) {
     cabinOpen,
     walk,
   }) {
-    cockpit.visible = !scope && !cabinOpen && !foot && s.view === "inside";
-    cabin.visible = cabinOpen;
-    fruit.position.set(-0.18, 0.04 + 0.04 * Math.sin(s.elapsed * 1.6), -0.79);
-    fruit.rotation.y = s.elapsed * 0.36;
+    const seated = !scope && !foot && s.view === "inside";
+    // Fit the planet between the glareshield and canopy. Keep targeting on
+    // the unshifted optical axis when the actual scope is raised.
+    if(seated && !cabinOpen && !station.cabin){
+      const height = Math.max(0,base.length()-world.R);
+      const orbit = clamp((height/world.R-.18)/1.3,0,1);
+      const narrow = clamp((1.2-cam.aspect)/.74,0,1);
+      cam.fov = 69+20*narrow + orbit*(18+21*narrow);
+      const lift=(.096+.032*orbit)*(1-.5*narrow);
+      cam.setViewOffset(innerWidth,innerHeight,0,innerHeight*lift,innerWidth,innerHeight);
+    } else if(station.cabin&&!scope){
+      cam.fov=79;cam.clearViewOffset();
+      cam.rotateY(station.cabin.yaw);cam.rotateX(station.cabin.pitch);
+    } else if(!scope && (cam.view?.enabled || cam.fov!==original)) {
+      cam.fov=original;cam.clearViewOffset();
+    }
     walker.visible = !!(foot && s.view === "outside" && !scope);
-    if (cockpit.visible || scope || cabinOpen) {
+    if (seated || scope || cabinOpen || station.cabin) {
       ship.visible = false;
       cam.position.copy(base).addScaledVector(n, foot ? 1.72 : 2.6);
     }
@@ -243,8 +170,7 @@ export function instruments(scene, cam) {
     draw,
     lens,
     perform(t) {
-      fruit.rotation.y = 0.34 * t;
-      fruit.position.y = 0.035 + 0.028 * Math.sin(t * 1.7);
+      station.visual(t);
     },
     get active() {
       return scope;
@@ -254,11 +180,13 @@ export function instruments(scene, cam) {
     },
     adjust(d) {
       focus = clamp(focus + Math.sign(d), 0, 5);
+      station.focus(focus/5);
       cam.fov = [48, 40, 30, 23, 18, 10][focus];
       cam.updateProjectionMatrix();
     },
     hide() {
-      cabin.visible = marker.visible = walker.visible = cockpit.visible = false;
+      station.hide();
+      marker.visible = walker.visible = false;
       lens(false);
     },
   };

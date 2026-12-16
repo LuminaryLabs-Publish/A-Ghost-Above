@@ -2,6 +2,20 @@
 
 [Play on GitHub Pages](https://luminarylabs-publish.github.io/A-Ghost-Above/)
 
+## Fly Kestrel
+
+Choose **New game** for a flight directly from the pilot seat. Point at a control or tap it, then press **F** or tap **Use**. The prompt changes with the selected instrument. Tap E to use the current action or hold E to roll. **Tab** or the upper-right button opens the full flight controls. **Esc** closes the current view before pausing.
+
+| Control | Action |
+| --- | --- |
+| H | Inspect the dashboard. Drag left or right or use A and D. Press H again to fly. |
+| B | Walk the cabin with WASD and drag to look. Use the pilot seat or press B to sit. When parked, choose Face airlock in Controls, open it and step outside. |
+| C | Raise or lower the CosmoScope. Scroll to change focus and use the prompt to pin a sighting. |
+| V | Switch between first and third person in flight or on foot. |
+| F | Use the focused control. When flying with no other target, follow the prompts to descend, land, exit and board. |
+
+The [Kestrel producer](content/kestrel.nexus) binds the universe seed and detail level to the crew station. Shifting reality keeps this ship. The pilot grips, gauges, lighting, gear and central display respond to the existing flight state. The speed dial shows percentage of a 6,500 m/s scale. The centre display gives speed in metres per second.
+
 Choose **New journey · The Signal** for the mapped campaign. Start with the yellow loop. J opens Story, C raises the CosmoScope and V switches perspective. Use Guide me to find Lark and Face landmark to set a ground bearing, then walk to the brass ring. Return to Rain before boarding Kestrel. After the decision, return to S2714 for the last assignment. Load game lists the protected decision checkpoint.
 
 For the separate survey expedition choose **New game**, enter a universe seed, pick a background and choose one of four save slots. The initial expedition begins above Rust 002714. **Continue** resumes your most recent save. **Load game** lists checkpoints. Use **Menu** to save, change settings, manage equipment, return to your ship or leave for the title screen. Saves belong to this browser and origin. Export a copy before clearing site data.
@@ -23,3 +37,5 @@ Use the sibling Engine and Kits revisions in .github/workflows/deploy.yml. Use K
 ## Play evidence
 
 Run `python tests/campaign.py index.html evidence/campaign` for the quest regression. For supervised exploration use `python -u tests/expedition_player.py index.html evidence/flight01` and enter JSON arrays of player goals on stdin. The harness samples only the visible HUD and controls, records input decisions and captures screenshots. Each direct key hold lasts up to eight seconds. Menu time, waits, unchanged observations and generated regression checks do not count toward active play. Review the log and images for ineffective movement before accepting a session.
+
+Run `python tests/kestrel.py index.html evidence/kestrel` on a fresh evidence path for pilot, touch, optics, transfer and save checks. Set `BROWSER_PATH` to a WebGL2 Chromium executable.

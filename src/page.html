@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>A Ghost Above · Planetfall</title>
+    <title>A Ghost Above</title>
     <style>
       * {
         box-sizing: border-box;
@@ -210,24 +210,90 @@
     body:has(#journey[open]) :is(header,aside,footer,#nav,#note,#mark,#cross){visibility:hidden}
 #journey::backdrop{background:linear-gradient(to right,#080d1555,transparent)}
 @media(min-width:850px){#journey{margin:auto 3% auto auto;width:38vw!important}}
+/* The HUD belongs to an explicitly opened flight log. */
+#controls,#use {
+  position:fixed; z-index:5; margin:0;
+  color:#ffefcc; border:1px solid #d4c5a958;
+  background:linear-gradient(135deg,#071821e8,#09141bdb);
+  box-shadow:0 3px 20px #0004; backdrop-filter:blur(9px);
+}
+#controls{right:max(14px,env(safe-area-inset-right));top:max(13px,env(safe-area-inset-top));
+  width:43px;height:42px;font:20px system-ui;border-radius:50%;padding:0}
+#use{left:50%;bottom:max(3vh,env(safe-area-inset-bottom));transform:translateX(-50%);
+  align-items:center;gap:.76em;display:flex;min-height:44px;padding:8px 13px;max-width:94vw;
+  font:600 clamp(13px,1vw,17px) system-ui;line-height:1.3;border-radius:24px;white-space:nowrap}
+#use svg{width:21px;height:21px;color:#86ecd8;flex:none}
+#use b{font-weight:570;overflow:hidden;text-overflow:ellipsis}
+#use kbd{font:600 .88em monospace;border-radius:5px;color:#10212b;background:#ffdb98;padding:4px 7px}
+#use[hidden],#controls[hidden],#deck[hidden],body:has(dialog[open]) :is(#controls,#use,#deck,#note),
+body[data-playing="false"] :is(#controls,#use,#deck,#note),body:has(#controls[aria-expanded="true"]) #use{display:none}
+#deck {
+  position:fixed;z-index:4;right:14px;top:62px;bottom:auto;width:min(398px,calc(100vw - 28px));
+  max-height:calc(100dvh - 76px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
+  background:linear-gradient(145deg,#102532fa,#07121cf7);border:1px solid #c7dbd438;
+  box-shadow:0 25px 80px #0006;border-radius:16px;padding:20px;backdrop-filter:blur(15px);
+}
+#deck :is(header,footer,aside,#nav){pointer-events:auto;position:static;padding:0;background:none;text-align:left}
+#deck :is(header,aside){margin-bottom:13px}
+#deck header strong{display:none}
+#deck h1{font-size:29px;margin-top:0}
+#deck aside{font:13px/1.6 monospace;color:#cadce4;columns:2;column-gap:8px}
+#deck #nav{display:flex;flex-wrap:wrap;gap:4px}
+#deck #actions {overflow:visible;max-height:none}
+#deck button,#deck input{font-size:13px;padding:10px 11px}
+#deck button:active{background:#996328}
+#deck #tip{font-size:13px;color:#b8cfd8;margin-bottom:12px}
+#deck :is(#nav,footer){border-top:1px solid #cad8e22c;padding-top:11px;margin-top:13px}
+#deck #nav:empty{display:none}
+#objective{display:block;font:600 11px/1.6 monospace;letter-spacing:.08em}
+body[data-view="cabin"] #mark{display:none}
+#note{pointer-events:none;top:11%;font-size:14px;max-width:min(500px,90vw)}
+.large #deck :is(button,#tip,aside,small),.large #use{font-size:17px}
+#panel.home{
+  margin:auto auto auto clamp(20px,7vw,144px);padding:0;box-shadow:none;border:0;
+  border-radius:0;backdrop-filter:none;background:none;max-height:92dvh;width:min(535px,86vw);
+}
+#panel.home::backdrop{background:linear-gradient(90deg,#020912ef 0%,#020912a3 39%,#02091200 80%)}
+#panel.home>small{display:none}
+#panel.home h2{font:normal clamp(46px,min(8.4vw,11vh),124px)/.97 Georgia;
+  max-width:6em;letter-spacing:-.046em;color:#fff5e0;margin:0 0 18px}
+#panel.home p{color:#c6dedf;font:500 15px/1.6 system-ui;margin-bottom:clamp(16px,4vh,40px)}
+#panel.home button{width:min(298px,78vw);font-size:15px;font-weight:500;
+  border:0;border-left:2px solid transparent;background:transparent;border-radius:0;padding:11px 18px;margin:2px 0}
+#panel.home button:first-of-type{color:#ffe0a3;border-left-color:#ffd896;
+  background:linear-gradient(90deg,#ca8c3b40,transparent);font-weight:650}
+#panel.home button:hover,#panel.home button:focus-visible{background:linear-gradient(90deg,#cad8e236,transparent);
+  color:#fff;border-left-color:#9ddece}
+@media(max-height:560px){#panel.home button{padding:7px 16px;font-size:13px}
+  #panel.home h2{font-size:42px;margin-bottom:4px}#panel.home p{margin:8px 0 11px}
+  #use{min-height:37px;padding:6px 10px}#deck{padding:14px}#note{font-size:12px}}
+@media(max-width:600px){#panel.home{margin:auto auto 6vh 7vw}
+  #panel.home::backdrop{background:linear-gradient(0deg,#020912 0%,#02091280 60%,transparent)}
+  #panel.home h2{font-size:clamp(50px,15vw,77px)}
+  #use{bottom:5vh}#deck aside{font-size:12px}}
+
 </style>
   </head>
-  <body>
+  <body data-playing="false">
+    <button id="controls" aria-label="Controls" aria-controls="deck" aria-expanded="false" title="Controls (Tab)">☰</button>
+    <button id="use" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path/></svg><b></b><kbd>F · Use</kbd></button>
+    <div id="note" role="status"></div>
+    <div id="cross"></div>
+    <div id="mark"></div>
+    <section id="deck" aria-label="Flight controls" hidden>
     <header>
       <strong>A GHOST ABOVE</strong>
       <h1 id="title">Planetfall</h1>
       <small id="phase">LOADING</small>
     </header>
     <aside id="stats"></aside>
-    <div id="note" role="status"></div>
-    <div id="cross"></div>
-    <div id="mark"></div>
     <div id="nav"></div>
     <footer>
       <small id="objective"></small>
       <div id="tip">Preparing the expedition…</div>
       <div id="actions"></div>
     </footer>
+    </section>
     <dialog id="panel"><small>GHOST   /   EXPEDITION LOG</small><div id="contents"></div><div id="warning" role="status"></div></dialog>
     <dialog id="book">
       <h2>Field journal</h2>
