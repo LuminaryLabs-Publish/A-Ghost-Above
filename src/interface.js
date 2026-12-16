@@ -146,8 +146,10 @@ export async function shell({
     for (let id = 1; id <= 4; id++) {
       const taken = rows.find((v) => v.id === id);
       button(taken ? "Replace " + summary(taken) : "Empty slot " + id, () => {
-        if (!taken || confirm("Replace this character's active checkpoint?"))
-          return begin(id, source);
+        if(!taken)return begin(id,source);
+        show('Replace this save?',summary(taken));
+        button('Cancel',()=>choose(rows,source));
+        button('Replace save',()=>begin(id,source));
       });
     }
     button("Back", home);
@@ -353,10 +355,12 @@ export async function shell({
       await home();
     });
     button("Quit without saving", () => {
-      if (confirm("Leave without a final save?")) {
+      show("Leave without saving?");
+      button("Cancel",pause);
+      button("Leave",()=>{
         state = null;
         return home();
-      }
+      });
     });
   }
   panel.oncancel = (e) => {

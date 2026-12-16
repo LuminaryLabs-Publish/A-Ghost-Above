@@ -17,6 +17,9 @@ export function immersive(renderer,button,note) {
   let previous='',padHeld=false,flightKeys=[],rig=createXRRig();
   const supported=navigator.xr?.isSessionSupported?.('immersive-vr');
   supported?.then(ok=>button.hidden=!ok).catch(()=>{button.hidden=true});
+  const start=document.getElementById('start-vr');
+  supported?.then(ok=>start.hidden=!ok).catch(()=>{});
+  start.onclick=()=>button.click();
   button.onclick=async()=>{
     let session;
     try{
@@ -34,13 +37,15 @@ export function immersive(renderer,button,note) {
     eye.near=camera.near;eye.far=camera.far;
     renderer.render(scene,eye);
   }
-  function prompt(frame,label,caption){
+  function prompt(frame,label,caption,menu=false){
     if(!frame||!xr.isPresenting)return;
     const viewer=frame.getViewerPose(xr.getReferenceSpace());if(!viewer)return;
     const detail=Array.from(frame.session.inputSources).some(s=>s.gamepad?.buttons[5]?.pressed);
-    if(!detail)caption='';
+    if(!detail&&!menu)caption='';
     if(label)label=(label.startsWith('Release')?'':'◈  ')+label;
-    const key=label+'|'+caption;
+    if(!menu&&label&&!detail)label+='    · B ☰';
+    const key=menu+'|'+label+'|'+caption;
+    button.dataset.xrFocus=label.replace(/^◈  /,'');
     if(key!==previous){
       previous=key;
       const ctx=canvas.getContext('2d');
@@ -59,7 +64,7 @@ export function immersive(renderer,button,note) {
       map.needsUpdate=true;
     }
     plate.quaternion.copy(viewer.transform.orientation);
-    plate.position.set(0,-.36,-1.34).applyQuaternion(plate.quaternion).add(viewer.transform.position);
+    plate.position.set(0,menu?0:-.36,-1.34).applyQuaternion(plate.quaternion).add(viewer.transform.position);
     renderer.autoClear=false;
     renderer.render(labels,labelEye);
     renderer.autoClear=true;
@@ -95,6 +100,7 @@ export function immersive(renderer,button,note) {
       requireNeutral=false;
     }
     for(const h of Object.values(input.hands)){
+      if(frame&&h.intent==='grab'&&!Object.keys(h.joints??{}).length)h.pressed=false;
       h.targetId=action?.id??null;h.intent='select';
     }
     const {events}=rig.update({...input,mode:'vehicle'});
@@ -106,11 +112,23 @@ export function immersive(renderer,button,note) {
       turn?.(apply(-2),apply(-1));
     }
     const [x,y,z]=input.move;
+    if(frame)for(const source of frame.session.inputSources){
+      const buttons=source.gamepad?.buttons;
+      const add=code=>{if(!keys.has(code)){keys.add(code);flightKeys.push(code)}};
+      if(buttons?.[3]?.pressed)add(source.handedness==='left'?'ShiftLeft':'KeyX');
+      if(buttons?.[1]?.pressed)add(source.handedness==='left'?'ControlLeft':'Space');
+    }
     for(const [axis,neg,pos] of [[x,'KeyA','KeyD'],[y,'ControlLeft','Space'],[z,'KeyW','KeyS']]){
       if(Math.abs(axis)<.24)continue;
       const code=axis>0?pos:neg;
       if(!keys.has(code)){flightKeys.push(code);keys.add(code)}
     }
   }
-  return {draw,prompt,controls,dialog,reset(){requireNeutral=true;rig.reset();lastPanel=null;cycled=false;flightKeys=[];padHeld=false}};
+  const backdrop=new T.Scene();
+  backdrop.background=new T.Color(0x08121c);
+  function menu(frame,label,caption){
+    renderer.render(backdrop,labelEye);
+    prompt(frame,label,caption,true);
+  }
+  return {draw,prompt,controls,dialog,menu,reset(){requireNeutral=true;rig.reset();lastPanel=null;cycled=false;flightKeys=[];padHeld=false}};
 }

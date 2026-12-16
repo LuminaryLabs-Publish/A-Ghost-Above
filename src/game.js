@@ -810,12 +810,14 @@ function button(label, cb, hold) {
   $(hold ? "nav" : "actions").append(b);
 }
 let hold=null;
+import {controllerMenu} from './xr-menu.js';
 const vr=immersive(renderer,$("enter-vr"),note);
+const headsetMenu=controllerMenu(renderer,vr.menu,drawer,()=>screen.pause());
 renderer.xr.addEventListener('sessionstart',()=>{
-  hold?.suspend();keys.clear();vr.reset();focus=null;drawer(false);
+  headsetMenu.reset();hold?.suspend();keys.clear();vr.reset();focus=null;drawer(false);
 });
 renderer.xr.addEventListener('sessionend',()=>{
-  hold?.suspend();keys.clear();vr.reset();resize();save();
+  headsetMenu.reset();hold?.suspend();keys.clear();vr.reset();resize();save();
 });
 const station = pilotStation(renderer, KESTREL_SOURCE);
 const kit = instruments(scene, cam, station);
@@ -1986,6 +1988,7 @@ let last = performance.now();
 function tick(now,frame) {
   const dt = clamp((now - last) / 1000, 0, 0.25);
   last = now;
+  if(!opening&&headsetMenu.update(frame,keys))return;
   if (!running && !opening && !document.hidden) {
     planet.visible =
       skiff.visible =
@@ -2030,11 +2033,13 @@ function tick(now,frame) {
       if((elapsedSave+=dt)>2){elapsedSave=0;save()}
       return;
     }
+    const jumpHeld=keys.has('Space');
     vr.controls(frame,dt,keys,currentAction(),operate,(dx,dy)=>{
       if(route||chart||status==="parked")return;
       f.applyAxisAngle(n,-dx*.005);
       look=clamp(look-dy*.005,-1.56,1.56);
     });
+    if(frame&&!jumpHeld&&keys.has('Space')&&status==='foot'&&!swimming()&&bounce===0)velocity=5.7;
     const navigating = !!route || chart;
     const clip = route?.free ? 0.0005 : 0.08;
     if (cam.near !== clip) {
