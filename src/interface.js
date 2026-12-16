@@ -331,9 +331,26 @@ export async function shell({
       line(value + " · " + key);
     button("Resume", back);
   }
+  function applications(){
+    show("Ship applications",objective());
+    // Only offer actions that the current flight or cabin state supplies.
+    const available=[...document.querySelectorAll("#actions button")];
+    for(const item of available){
+      const action=item.textContent.trim();
+      if(/^(Star chart|CosmoScope|Lower scope|Journal|Replay message|Story|Survey|Shift to [ABC])$/.test(action)){
+        button(action,()=>{back();item.click()});
+      }
+    }
+    button("Engineering",()=>{
+      show("Engineering",document.getElementById("stats").innerText||"Kestrel · Cabin power "+(state.hold?.power?"online":"offline"));
+      button("Back",applications);
+    });
+    button("Crew & archives",gear);
+    button("Back",pause);
+  }
   function pause() {
     freeze();
-    show("Expedition paused", objective());
+    show("VerseConsole", objective());
     button("Resume", back);
     button("Character & inventory", gear);
     button("Save game", async () => {
@@ -354,6 +371,7 @@ export async function shell({
       state = null;
       await home();
     });
+    button("Ship applications", applications);
     button("Quit without saving", () => {
       show("Leave without saving?");
       button("Cancel",pause);

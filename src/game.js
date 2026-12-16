@@ -1,3 +1,4 @@
+import {verseConsole} from './verse.js';
 import { awakening } from "./awakening.js";
 import { immersive } from "./immersive.js";
 import { pilotStation } from "./station.js";
@@ -812,7 +813,13 @@ function button(label, cb, hold) {
 let hold=null;
 import {controllerMenu} from './xr-menu.js';
 const vr=immersive(renderer,$("enter-vr"),note);
-const headsetMenu=controllerMenu(renderer,vr.menu,drawer,()=>screen.pause());
+const consoleView=verseConsole(renderer);
+function displayMenu(frame,label,caption){
+  if(!document.querySelector('#panel[open]'))return vr.menu(frame,label,caption);
+  $('enter-vr').dataset.xrFocus=label;
+  consoleView(performance.now(),label,caption,frame);
+}
+const headsetMenu=controllerMenu(renderer,displayMenu,drawer,()=>screen.pause());
 renderer.xr.addEventListener('sessionstart',()=>{
   headsetMenu.reset();hold?.suspend();keys.clear();vr.reset();focus=null;drawer(false);
 });
@@ -1989,25 +1996,9 @@ function tick(now,frame) {
   const dt = clamp((now - last) / 1000, 0, 0.25);
   last = now;
   if(!opening&&headsetMenu.update(frame,keys))return;
-  if (!running && !opening && !document.hidden) {
-    planet.visible =
-      skiff.visible =
-      sky.visible =
-      skyLight.visible =
-      moon.visible =
-      halo.visible =
-        false;
-    map.visible = true;
-    scene.fog = null;
-    scene.background = space;
-    cam.position.set(
-      64 * Math.cos(now * 0.00004),
-      31,
-      64 * Math.sin(now * 0.00004),
-    );
-    cam.up.set(0, 1, 0);
-    cam.lookAt(0, 0, 0);
-    renderer.render(scene, cam);
+  if(!opening&&!document.hidden&&document.querySelector('#panel[open]')){
+    consoleView(now);
+    return;
   }
   if (
     running &&

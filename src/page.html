@@ -282,6 +282,17 @@ body[data-view="hold"] #note:empty{display:none}
 #panel .alternatives{display:flex;gap:8px}
 #panel .alternatives button{width:auto;flex:1;font-size:14px;padding:10px;background:#10212b;color:white}
 #contents summary{cursor:pointer;padding:14px 0;color:#bfdae6}
+#panel.home{max-width:96vw;--unit:min(.97vw,1.55vh);margin:auto;width:calc(78 * var(--unit));height:calc(40 * var(--unit));padding:calc(6 * var(--unit)) 0 0 calc(3 * var(--unit));background:none;overflow:auto}
+#panel.home::backdrop{background:none}
+#panel.home :is(h2,p),#panel.home button[hidden]{display:none}
+#panel.home .alternatives{display:contents}
+#panel.home button,#panel.home .alternatives button{font:500 clamp(13px,calc(1.65 * var(--unit)),26px) system-ui;width:max-content;max-width:94%;color:#e6f6fc;line-height:1.25;background:none;border-left:2px solid transparent;padding:calc(.8 * var(--unit)) calc(1.2 * var(--unit));margin:0}
+#panel.home button:hover,#panel.home button:focus-visible{color:#ffe09c;background:#df9c322e;border-left-color:#ffbf60;outline:none}
+#panel.home #start-vr{position:absolute;right:4%;bottom:6%;background:#08141cda;border:1px solid #90d7cb;color:#ace7dc}
+@media(max-width:650px),(max-height:420px){
+#panel.home{width:93vw;height:92vh;padding:42vh 2vw 0;background:linear-gradient(transparent 40%,#04111cf5 52%);max-height:92vh}
+#panel.home button,#panel.home .alternatives button{font-size:14px;padding:7px}
+#panel.home #start-vr{position:static}}
 </style>
   </head>
   <body data-playing="false">
