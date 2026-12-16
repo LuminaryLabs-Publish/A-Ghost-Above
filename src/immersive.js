@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {createXRRig, sampleWebXR, sampleGamepad} from '../../NexusEngine-Kits/kits/xr/xr-rig-kit/index.js';
+import {createXRRig, sampleWebXR, sampleGamepad} from 'nexusengine/domains/xr';
 
 // XR projections and the local head pose belong to the headset. Supply the
 // same body anchor to the cockpit and planet, each in its own coordinate frame.

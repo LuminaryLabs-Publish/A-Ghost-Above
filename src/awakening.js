@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {createXRRig,sampleDesktop,sampleGamepad,sampleWebXR} from '../../NexusEngine-Kits/kits/xr/xr-rig-kit/index.js';
+import {createXRRig,sampleDesktop,sampleGamepad,sampleWebXR} from 'nexusengine/domains/xr';
 import {integrateFruit,walkHold} from './hold.js';
 import {holdView} from './hold-view.js';
 import {story} from './journey.js';

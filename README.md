@@ -45,7 +45,7 @@ The worlds are compact stylized spheres. Long voyages use compressed stellar dis
 
 ## Rebuild
 
-Use the sibling NexusEngine, NexusEngine-Kits and NexusFactory-Kits revisions in .github/workflows/deploy.yml. Use Kits with src/continuum.js. Run npm ci, npm test and npm run build in the game checkout with Node 22. The generated index.html embeds game assets and scripts. The journey test expects Python Playwright and BROWSER_PATH pointing to a WebGL2-capable Chromium executable. Run `python tests/journey.py index.html` and `python tests/awakening.py index.html ../awakening-evidence flight`. Append `touch` to the second command for portrait emulation. Only index.html and the Three.js license go into the Pages artifact.
+Use the sibling NexusEngine and NexusFactory-Kits revisions in .github/workflows/deploy.yml. Use Kits with src/continuum.js. Run npm ci, npm test and npm run build in the game checkout with Node 22. The generated index.html embeds game assets and scripts. The journey test expects Python Playwright and BROWSER_PATH pointing to a WebGL2-capable Chromium executable. Run `python tests/journey.py index.html` and `python tests/awakening.py index.html ../awakening-evidence flight`. Append `touch` to the second command for portrait emulation. Only index.html and the Three.js license go into the Pages artifact.
 
 ## Play evidence
 
