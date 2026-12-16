@@ -36,9 +36,9 @@ with sync_playwright() as pw:
   for angle in [1.55,3.14,0]:
    p.evaluate('a=>device.quaternion.set(0,Math.sin(a/2),0,Math.cos(a/2))',angle)
    wait(3)
-   assert label().startswith('Awakening')
+   assert label().startswith('New Game')
   print('Head turn and menu focus passed')
-  for name in ['Awakening','Begin expedition','Empty slot 1']:choose(name)
+  for name in ['New Game','Begin expedition','Empty slot 1']:choose(name)
   for i in range(22):
    p.wait_for_function("!!"+focus)
    msg=label();print(msg)

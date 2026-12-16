@@ -46,9 +46,9 @@ with sync_playwright() as pw:
     p.route(URL,lambda r:r.fulfill(body=data,content_type='text/html'))
     p.goto(URL)
     print("Build",hashlib.sha256(data).hexdigest())
-    p.get_by_role("button",name="New game").wait_for()
+    p.get_by_role("button",name="New Game").wait_for()
     snap("title")
-    click("New game");click("Begin expedition");click("Empty slot 1")
+    from controls import survey_save;survey_save(p)
     click("Accept transmission");snap("start")
     p.keyboard.down("Control")
     try:

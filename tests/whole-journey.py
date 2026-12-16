@@ -58,11 +58,10 @@ with sync_playwright() as pw:
   a.p.reload();a.click('Continue');a.wait('Menu');a.shot('restored flight')
  try:
   a.mode('Opening and crew')
-  for label in ['New journey · The Signal','Begin expedition','Empty slot 1','Pull the yellow loop','Heat the glass','Lift out the hammer','Call for help','Guide me']:
-   a.click(label)
+  from controls import new_campaign, play_opening
+  new_campaign(a.p)
+  play_opening(a.p)
   a.wait('Story')
-  a.shot('scope')
-  a.click('Story');a.click('Mark Threadwater');resume()
   down()
   a.click('Change view')
   for label in ['Dry the sail','Bring the pencil','Lift the nest to safety','Repair the wheel','Tie the lace to the handle','Hold the crossing ring','Fit the hinges','Send a pump belt','Time both sluices with the wheel','Open the funeral bill','Give them privacy']:

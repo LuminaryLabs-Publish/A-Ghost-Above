@@ -1,7 +1,7 @@
 """Agent-directed Playwright driver. Run interactively against an isolated candidate.
 python tests/player.py index.html exploration evidence/run01
 Each input is one JSON line, e.g. {"why":"Follow the river", "hold":["w"], "seconds":3}
-Use {"click":"New game"}, {"fill":["Name","Aster"]}, {"drag":[0,35]},
+Use {"click":"New Game"}, {"fill":["Name","Aster"]}, {"drag":[0,35]},
 {"key":"Escape"}, {"reload":true}, {"observe":true}, {"quit":true}.
 """
 from playwright.sync_api import sync_playwright
@@ -71,7 +71,7 @@ with sync_playwright() as pw:
     p.on("console",lambda m:emit(issue=m.text[:500]) if m.type=="error" else None)
     p.goto(url)
     p.bring_to_front()
-    p.get_by_role("button",name="New game",exact=True).wait_for()
+    p.get_by_role("button",name="New Game",exact=True).wait_for()
     emit(build=identity,scenario=mode,required=minutes*60,initial=status(p))
     active=0
     try:

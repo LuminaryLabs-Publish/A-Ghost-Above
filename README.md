@@ -4,7 +4,7 @@
 
 ## Awakening · Kestrel
 
-Choose **Awakening · Kestrel**, **Begin expedition**, then an empty slot. The first four decisions of The Signal take place in the cargo hold. Pick up and release the orange, pull along the rail, follow the recording and restore gravity. Approach moves you into reach. Use the hatch and pilot seat to continue the same saved campaign via the CosmoScope at Lark.
+Choose **New Game**, **Begin expedition**, then an empty slot. The first four decisions of The Signal take place in the cargo hold. Pick up and release the orange, pull along the rail, follow the recording and restore gravity. Approach moves you into reach. Use the hatch and pilot seat to continue the same saved campaign via the CosmoScope at Lark.
 
 | Device | Cargo hold controls |
 | --- | --- |
@@ -17,7 +17,7 @@ The game uses a seated, local reference space. Opening the headset session relea
 
 ## Fly Kestrel
 
-Choose **New game** for a flight directly from the pilot seat. Point at a control or tap it, then press **F** or tap **Use**. The prompt changes with the selected instrument. Tap E to use the current action or hold E to roll. **Tab** or the upper-right button opens the full flight controls. **Esc** closes the current view before pausing.
+After Awakening, take the pilot seat. Point at a control or tap it, then press **F** or tap **Use**. The prompt changes with the selected instrument. Tap E to use the current action or hold E to roll. **Tab** or the upper-right button opens the full flight controls. **Esc** closes the current view before pausing.
 
 | Control | Action |
 | --- | --- |
@@ -29,9 +29,9 @@ Choose **New game** for a flight directly from the pilot seat. Point at a contro
 
 The [Kestrel producer](content/kestrel.nexus) binds the universe seed and detail level to the crew station. Shifting reality keeps this ship. The pilot grips, gauges, lighting, gear and central display respond to the existing flight state. The speed dial shows percentage of a 6,500 m/s scale. The centre display gives speed in metres per second.
 
-Choose **New journey · The Signal** for the mapped campaign. Start with the yellow loop. J opens Story, C raises the CosmoScope and V switches perspective. Use Guide me to find Lark and Face landmark to set a ground bearing, then walk to the brass ring. Return to Rain before boarding Kestrel. After the decision, return to S2714 for the last assignment. Load game lists the protected decision checkpoint.
+The Signal continues automatically from the cargo hold into the cockpit. Use the CosmoScope to find Orra and mark Threadwater. J opens Story, C raises the CosmoScope and V switches perspective. Use Guide me to find Lark and Face landmark to set a ground bearing, then walk to the brass ring. Return to Rain before boarding Kestrel. After the decision, return to S2714 for the last assignment. Load game lists the protected decision checkpoint.
 
-For the separate survey expedition choose **New game**, enter a universe seed, pick a background and choose one of four save slots. The initial expedition begins above Rust 002714. **Continue** resumes your most recent save. **Load game** lists checkpoints. Use **Menu** to save, change settings, manage equipment, return to your ship or leave for the title screen. Saves belong to this browser and origin. Export a copy before clearing site data.
+New Game begins in Reality A. Expand Customize explorer to change the name, seed, background or difficulty. Older survey and story saves retain their existing progress. **Continue** resumes your most recent save. **Load game** lists checkpoints. Use **Menu** to save, change settings, manage equipment, return to your ship or leave for the title screen. Saves belong to this browser and origin. Export a copy before clearing site data.
 
 ## Your first expedition
 
@@ -45,11 +45,11 @@ The worlds are compact stylized spheres. Long voyages use compressed stellar dis
 
 ## Rebuild
 
-Use the sibling NexusEngine and NexusFactory-Kits revisions in .github/workflows/deploy.yml. Use Kits with src/continuum.js. Run npm ci, npm test and npm run build in the game checkout with Node 22. The generated index.html embeds game assets and scripts. The journey test expects Python Playwright and BROWSER_PATH pointing to a WebGL2-capable Chromium executable. Run `python tests/journey.py index.html` and `python tests/awakening.py index.html ../awakening-evidence flight`. Append `touch` to the second command for portrait emulation. Only index.html and the Three.js license go into the Pages artifact.
+Use the sibling NexusEngine and NexusFactory-Kits revisions in .github/workflows/deploy.yml. Use Kits with src/continuum.js. Run npm ci, npm test and npm run build in the game checkout with Node 22. The generated index.html embeds game assets and scripts. The journey test expects Python Playwright and BROWSER_PATH pointing to a WebGL2-capable Chromium executable. Run `python tests/threshold.py index.html ../campaign-evidence` for the continuous opening through the first reality crossing and reload. Run `python tests/journey.py index.html` for imported legacy survey saves and `python tests/awakening.py index.html ../awakening-evidence flight`. Append `touch` to the second command for portrait emulation. Only index.html and the Three.js license go into the Pages artifact.
 
 ## Play evidence
 
-Run `python tests/campaign.py index.html evidence/campaign` for the quest regression. For supervised exploration use `python -u tests/expedition_player.py index.html evidence/flight01` and enter JSON arrays of player goals on stdin. The harness samples only the visible HUD and controls, records input decisions and captures screenshots. Each direct key hold lasts up to eight seconds. Menu time, waits, unchanged observations and generated regression checks do not count toward active play. Review the log and images for ineffective movement before accepting a session.
+Run `python tests/campaign.py index.html evidence/campaign` for the legacy survey quest regression. The survey tests import a ghost/1 file through Load game to keep existing save coverage independent of the campaign. For supervised exploration use `python -u tests/expedition_player.py index.html evidence/flight01` and enter JSON arrays of player goals on stdin. The harness samples only the visible HUD and controls, records input decisions and captures screenshots. Each direct key hold lasts up to eight seconds. Menu time, waits, unchanged observations and generated regression checks do not count toward active play. Review the log and images for ineffective movement before accepting a session.
 
 Run `python tests/kestrel.py index.html evidence/kestrel` on a fresh evidence path for pilot, touch, optics, transfer and save checks. Set `BROWSER_PATH` to a WebGL2 Chromium executable.
 

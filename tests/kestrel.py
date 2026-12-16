@@ -106,10 +106,8 @@ def play(browser, data, device, out):
         record("settings", values={label: page.get_by_label(label, exact=True).input_value()
                 for label in ("Sound", "Graphics", "HUD", "Sensitivity", "Assist")})
         choose("Apply")
-        choose("New game")
-        expect(page.get_by_label("Universe", exact=True)).to_have_value(SEED)
-        choose("Begin expedition")
-        choose("Empty slot 1")
+        from controls import survey_save
+        survey_save(page, SEED)
         prompt("gear", "descend")
         camera("inside")
         capture("cockpit", "Orbit from the pilot seat with just one interaction prompt")

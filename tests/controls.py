@@ -22,3 +22,44 @@ def action(page, label, timeout=None):
             reveal(page)
     target.wait_for(timeout=timeout)
     return target
+
+
+def new_campaign(page):
+    """The only fresh start must be the playable hold, on the selected slot."""
+    from playwright.sync_api import expect
+    menu = page.locator('#contents')
+    expect(menu.get_by_role('button', name='New Game', exact=True)).to_have_count(1)
+    expect(menu).not_to_contain_text('Awakening · Kestrel')
+    expect(menu).not_to_contain_text('New journey')
+    expect(menu.get_by_role('button',name='Continue',exact=True)).to_have_count(0)
+    for name in ['New Game', 'Begin expedition', 'Empty slot 1']:
+        action(page, name, 90000).click()
+
+
+def play_opening(page):
+    """Play through the physical hold and the first signal without game hooks."""
+    from playwright.sync_api import expect
+    use = page.locator('#use')
+    for text in ['Take orange', 'Release orange', 'Pull along rail', 'Pull the yellow loop',
+                 'Heat the glass', 'Restore gravity', 'Lift out the hammer', 'Call for help',
+                 'Open flight hatch', 'Pilot seat', 'CosmoScope', 'Orra']:
+        expect(use).to_be_visible(timeout=90000)
+        import re
+        expect(use).to_contain_text(re.compile('Approach|'+re.escape(text)),timeout=60000)
+        if use.inner_text().startswith('Approach'):
+            use.click()
+        expect(use).to_contain_text(text, timeout=60000)
+        use.click()
+        print(text, flush=True)
+    action(page, 'Mark Threadwater').click()
+    action(page, 'Resume exploration').click()
+
+
+def survey_save(page, seed='Aster-17', slot=1):
+    """Exercise old survey-only gameplay via the supported ghost/1 importer."""
+    import json
+    action(page, 'Load game').click()
+    data = dict(schema='ghost/1', seed=seed, id=2713, reality=0, logs={}, cargo=None, year=0)
+    page.locator('#contents input[type=file]').set_input_files({
+        'name': 'survey.json', 'mimeType': 'application/json', 'buffer': json.dumps(data).encode()})
+    action(page, 'Empty slot '+str(slot)).click()

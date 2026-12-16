@@ -89,11 +89,10 @@ with sync_playwright() as pw:
   a.p.reload();a.click('Continue');a.wait('Menu');a.shot('restored flight')
  try:
   a.mode('Opening and crew')
-  for label in ['New journey · The Signal','Begin expedition','Empty slot 1','Pull the yellow loop','Heat the glass','Lift out the hammer','Call for help','Guide me']:
-   a.click(label)
+  from controls import new_campaign, play_opening
+  new_campaign(a.p)
+  play_opening(a.p)
   a.wait('Story')
-  a.shot('scope')
-  a.click('Story');a.click('Mark Threadwater');resume()
   if prior<400:
    down()
    a.click('Change view')

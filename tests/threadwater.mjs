@@ -57,3 +57,46 @@ test("Authored access rules and recovery sites", async () => {
   b[13].options[2].requires[0].beat = 16;
   assert.throws(() => campaign(JSON.stringify(doc)), /prior choice/);
 });
+
+test("One expedition survives Awakening, The Signal, every chapter and each ending", async () => {
+  const { initialHold } = await import("../src/hold.js");
+  const { award } = await import("../src/progress.js");
+  globalThis.THREADWATER_SOURCE = text;
+  const story = campaign(text);
+  for (let ending = 0; ending < 5; ending++) {
+    let s = {
+      ...initial(), seed: "Crossing-17", elapsed: 27,
+      profile: character("Vale", "Pilot"), hold: initialHold(), journey: story.begin()
+    };
+    const reload = () => hydrate(JSON.stringify(s));
+    s = reload();
+    s.hold.grabbed = s.hold.rail = true;
+    for (const [i, b] of story.data.beats.entries()) {
+      if (i === 2) s.hold.power = true;
+      if (i === 4) {
+        s.hold.open = s.hold.complete = true;
+        s = reload();
+        assert.equal(b.zone, "scope");
+        assert.equal(s.profile.xp, 150);
+      }
+      s.journey = (await story.act(s.journey, i === 27 ? ending : 0, b.zone)).state;
+      if (i === 2) award(s.profile, "chapter/2", 150);
+      if (i === 27) s.law = ending;
+      const restored = reload();
+      assert.deepEqual(restored, s);
+      s = restored;
+    }
+    assert.equal(s.seed, "Crossing-17");
+    assert.equal(s.profile.name, "Vale");
+    assert.equal(s.law, ending);
+  }
+});
+
+test("Earlier survey and Signal saves retain their original progress", async () => {
+  globalThis.THREADWATER_SOURCE = text;
+  const s = { ...initial(), elapsed: 175, profile: character("Vale") };
+  assert.deepEqual(hydrate(JSON.stringify(s)), s);
+  const story = campaign(text);
+  s.journey = (await story.act(story.begin(), 0, "cabin")).state;
+  assert.deepEqual(hydrate(JSON.stringify(s)), s);
+});

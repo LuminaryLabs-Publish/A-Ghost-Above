@@ -46,11 +46,12 @@ with sync_playwright() as pw:
    print(current)
   raise RuntimeError('No path')
  try:
-  p.goto(url);action('New journey · The Signal');action('Begin expedition');action('Empty slot 1')
-  wait('Pull the yellow loop');snap('awakening')
-  for a in ['Pull the yellow loop','Heat the glass','Lift out the hammer','Call for help','Guide me']:action(a)
-  p.wait_for_timeout(1000);snap('scope')
-  action('Story');action('Mark Threadwater');action('Resume exploration')
+  from controls import new_campaign, play_opening
+  p.goto(url)
+  new_campaign(p)
+  snap('awakening')
+  play_opening(p)
+  snap('signal')
   action('Descend to surface');action('Land here');action('Exit ship')
   action('Change view');p.wait_for_timeout(750);snap('foot')
   for i,a in enumerate(['Dry the sail','Bring the pencil','Lift the nest to safety','Repair the wheel','Tie the lace to the handle','Hold the crossing ring','Fit the hinges']):

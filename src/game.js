@@ -2349,7 +2349,9 @@ async function start(state) {
   if(s.hold&&!s.hold.complete){
     hold=awakening(s,renderer,{save,note,chime,finish(){
       hold.dispose();hold=null;vr.reset();station.sit();focus=null;keys.clear();
-      $("note").textContent="";prev="";hud();save();
+      prev="";hud();prompt();
+      note("The Signal · Pip: Raise the CosmoScope to trace the transmission near Orra.",8500);
+      save();
     }});
     if(s.hold.rail)hold.narrate();
     else if(!s.hold.grabbed)note("Pip · Vale? Something is floating beside your hand.",4600);

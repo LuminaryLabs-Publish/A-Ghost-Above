@@ -31,7 +31,7 @@ with sync_playwright() as pw:
   p.keyboard.down('w')
   try:until(label)
   finally:p.keyboard.up('w')
- click("New game");click("Begin expedition");click("Empty slot 1")
+ from controls import survey_save;survey_save(p)
  until("Descend to surface");snap("space")
  click("Descend to surface")
  p.wait_for_timeout(3900);snap("approach")

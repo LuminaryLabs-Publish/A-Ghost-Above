@@ -23,7 +23,7 @@ with sync_playwright() as pw:
     data = page.goto(url).body()
     assert data == Path('index.html').read_bytes()
     print(hashlib.sha256(data).hexdigest())
-    action(page, 'New game')
+    action(page, 'New Game')
     page.wait_for_timeout(800)
     one = page.screenshot()
     page.wait_for_timeout(1200)
@@ -37,7 +37,7 @@ with sync_playwright() as pw:
     page.mouse.up()
     page.locator('#panel.looking').wait_for()
     page.keyboard.press('Escape')
-    action(page,'New game')
+    action(page,'New Game')
     page.keyboard.press('ArrowLeft')
     page.locator('#recenter').click()
     page.mouse.click(730,480)
@@ -45,10 +45,15 @@ with sync_playwright() as pw:
     page.keyboard.press('Home')
     print('Look, recenter and zoom passed')
     for name in ['Credits', 'Back', 'Settings', 'Apply', 'Load game', 'Back',
-                 'New game', 'Begin expedition', 'Empty slot 1', 'Menu',
+                 'New Game', 'Begin expedition', 'Empty slot 1', 'Menu',
                  'Ship applications', 'Engineering', 'Back', 'Back', 'Resume',
                  'Menu', 'Save and return to main menu', 'Continue']:
-        action(page, name).click()
+        if name=='Empty slot 1':
+            from controls import play_opening
+            action(page, name).click()
+            play_opening(page)
+        else:
+            action(page, name).click()
         print(name)
     action(page, 'Descend to surface')
     assert not errors, errors

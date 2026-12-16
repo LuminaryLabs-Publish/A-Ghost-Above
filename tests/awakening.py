@@ -36,7 +36,7 @@ with sync_playwright() as pw:
         click(use)
     try:
         print('Game SHA-256',hashlib.sha256(p.goto(url).body()).hexdigest(),flush=True)
-        choose('Awakening · Kestrel')
+        choose('New Game')
         choose('Begin expedition')
         choose('Empty slot 1')
         expect(use).to_contain_text('Take orange')

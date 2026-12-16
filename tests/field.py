@@ -34,7 +34,7 @@ class Pilot:
         p.on('pageerror',self.problem)
         p.on('console',lambda m:self.problem(m.text) if m.type=='error' else None)
         p.goto(url);p.bring_to_front()
-        p.get_by_role("button",name="New game",exact=True).wait_for()
+        p.get_by_role("button",name="New Game",exact=True).wait_for()
     def close(self):
         self.emit(kind='end',credits=self.credit,errors=self.errors[:10]);self.ctx.close()
     def see(self):
@@ -102,10 +102,8 @@ class Pilot:
             self.drag(direction*min(290,round(math.radians(int(m[2]))/.005)),0,"align bearing")
         return bool(m)
     def new(self,seed="Aster-17",slot=1):
-        self.click("New game","choose background")
-        self.p.get_by_label("Universe",exact=True).fill(seed)
-        self.click("Begin expedition","confirm universe")
-        self.click("Empty slot "+str(slot),"start independent expedition")
+        from controls import survey_save
+        survey_save(self.p,seed,slot)
         action(self.p,"Descend to surface")
         self.p.wait_for_timeout(700);self.shot("new flight")
     def height(self):

@@ -40,7 +40,7 @@ export function awakening(s,renderer,{save,finish,note,chime}) {
   }
   const narrate=()=>{
     const b=beat();
-    if(choice()<4)note(b.actor+' · '+b.line,8500);
+    if(choice()<4)note((choice()===3?'The Signal · ':'')+b.actor+' · '+b.line,8500);
     else note('The relay falls silent. A light blinks over the flight hatch.',4600);
   };
   async function advance(){
@@ -54,7 +54,7 @@ export function awakening(s,renderer,{save,finish,note,chime}) {
       selection=0;
       chime();
       const consequence=s.journey.memory[story.data.beats[i].site];
-      if(choice()<4&&i!==1)note(consequence+' · '+beat().actor+' · '+beat().line,10500);
+      if(choice()<4&&i!==1)note(consequence+(choice()===3?' · The Signal · ':' · ')+beat().actor+' · '+beat().line,10500);
       else note(consequence,5400);
       await save();
     }catch(e){note(e.message);}

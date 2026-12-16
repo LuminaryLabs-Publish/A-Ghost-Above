@@ -1,5 +1,6 @@
 import { character, skills, train, threshold } from "./progress.js";
 import { hydrate, vault, unpack } from "./save.js";
+import { story } from "./journey.js";
 import { initialHold } from "./hold.js";
 import { initial } from "./state.js";
 
@@ -129,6 +130,7 @@ export async function shell({
     return [
       id,
       s.profile.name,
+      s.hold && !s.hold.complete ? "Awakening" : s.journey ? (s.journey.choices.length === 4 ? "The Signal" : "Campaign") : "Survey",
       "Lv " + s.profile.level,
       s.seed,
       "S" + (s.id + 1),
@@ -154,20 +156,17 @@ export async function shell({
     }
     button("Back", home);
   }
-  function create(rows, storyMode = false) {
-    show(storyMode==="awakening"?"Kestrel":"New game");
+  function create(rows) {
+    show("The Awakening", "Aboard Kestrel · Reality A");
     const name = field("Name", "Wayfarer"),
       seed = field("Universe", "Aster-17"),
       job = field("Background", "Surveyor", ["Surveyor", "Pilot", "Ecologist"]),
-      mode = field("Difficulty", "Standard", ["Story", "Standard", "Frontier"]),
-      reality = field("Reality", "A", storyMode ? ["A"] : ["A", "B", "C"]);
-    if(storyMode==="awakening"){
-      const details=document.createElement("details");
-      const heading=document.createElement("summary");
-      heading.textContent="Customize explorer";
-      details.append(heading,...contents.querySelectorAll("p"));
-      contents.append(details);
-    }
+      mode = field("Difficulty", "Standard", ["Story", "Standard", "Frontier"]);
+    const details = document.createElement("details");
+    const heading = document.createElement("summary");
+    heading.textContent = "Customize explorer";
+    details.append(heading, name.parentNode, seed.parentNode, job.parentNode, mode.parentNode);
+    contents.append(details);
     button("Begin expedition", () => {
       if (
         !name.value.trim() ||
@@ -180,21 +179,11 @@ export async function shell({
       const s = {
         ...initial(),
         seed: seed.value,
-        reality: reality.selectedIndex,
+        reality: 0,
         elapsed: 0,
         profile: character(name.value.trim(), job.value, mode.value),
-        ...(storyMode==="awakening"?{hold:initialHold()}:{}),
-        ...(storyMode
-          ? {
-              journey: {
-                version: 1,
-                choices: [],
-                memory: {},
-                promises: Array(7).fill(-1),
-              },
-              reality: 0,
-            }
-          : {}),
+        hold: initialHold(),
+        journey: story.begin(),
       };
       choose(rows, s);
     });
@@ -208,11 +197,7 @@ export async function shell({
       rows.length ? rows[0].s.profile.name : "One sky. Three histories.",
     );
     if (rows.length) button("Continue", () => begin(rows[0].id, rows[0].s));
-    button("Awakening · Kestrel", () => create(rows, "awakening"));
-    const alternatives=document.createElement("div");
-    alternatives.className="alternatives";
-    alternatives.append(button("New journey · The Signal", () => create(rows, true)),button("New game", () => create(rows)));
-    contents.append(alternatives);
+    button("New Game", () => create(rows));
     button("Load game", () => {
       show("Flight records", problem);
       for (const v of rows) button(summary(v), () => begin(v.id, v.s));
