@@ -1,5 +1,6 @@
 import { character, skills, train, threshold } from "./progress.js";
 import { hydrate, vault, unpack } from "./save.js";
+import { initialHold } from "./hold.js";
 import { initial } from "./state.js";
 
 const panel = document.querySelector("#panel");
@@ -173,6 +174,7 @@ export async function shell({
         reality: reality.selectedIndex,
         elapsed: 0,
         profile: character(name.value.trim(), job.value, mode.value),
+        ...(storyMode==="awakening"?{hold:initialHold()}:{}),
         ...(storyMode
           ? {
               journey: {
@@ -197,6 +199,7 @@ export async function shell({
       rows.length ? summary(rows[0]) : "One sky. Three histories.",
     );
     if (rows.length) button("Continue", () => begin(rows[0].id, rows[0].s));
+    button("Awakening · Kestrel", () => create(rows, "awakening"));
     button("New journey · The Signal", () => create(rows, true));
     button("New game", () => create(rows));
     button("Load game", () => {
@@ -328,7 +331,7 @@ export async function shell({
     });
     transfer();
     button("Settings", () => options(pause));
-    button("Recover to ship", () => {
+    if (!state.hold || state.hold.complete) button("Recover to ship", () => {
       recover();
       back();
     });

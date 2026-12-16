@@ -272,9 +272,18 @@ body[data-view="cabin"] #mark{display:none}
   #panel.home h2{font-size:clamp(50px,15vw,77px)}
   #use{bottom:5vh}#deck aside{font-size:12px}}
 
+#other-choice,#enter-vr{position:fixed;z-index:6;background:#081724d9;color:#ffdb9c}
+#other-choice{bottom:calc(max(5vh, env(safe-area-inset-bottom)) + 47px);left:50%;transform:translateX(-50%);font-size:12px;white-space:nowrap}
+#enter-vr{top:13px;left:13px}
+body[data-playing="false"] :is(#other-choice,#enter-vr),body:has(dialog[open]) :is(#other-choice,#enter-vr),
+body[data-view="hold"] :is(#cross,#mark){display:none}
+body[data-view="hold"] #note{width:max-content;max-width:min(87vw,540px);font:500 clamp(14px,2vw,18px)/1.48 system-ui;top:14%;text-align:center;white-space:normal;background:#051120ce;border:0}
+body[data-view="hold"] #note:empty{display:none}
 </style>
   </head>
   <body data-playing="false">
+    <button hidden id="enter-vr">Enter VR</button>
+    <button hidden id="other-choice">Other response</button>
     <button id="controls" aria-label="Controls" aria-controls="deck" aria-expanded="false" title="Controls (Tab)">☰</button>
     <button id="use" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path/></svg><b></b><kbd>F · Use</kbd></button>
     <div id="note" role="status"></div>

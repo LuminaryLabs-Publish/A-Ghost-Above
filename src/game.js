@@ -1,3 +1,5 @@
+import { awakening } from "./awakening.js";
+import { immersive } from "./immersive.js";
 import { pilotStation } from "./station.js";
 import { localStudy } from "./outings.js";
 import { valley } from "./valley.js";
@@ -90,6 +92,7 @@ const gl = renderer.getContext(),
     ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "",
   );
 function resize() {
+  if(renderer.xr.isPresenting)return;
   renderer.setPixelRatio(
     Math.min(lite || settings.quality === "Eco" ? 0.69 : 1.5, devicePixelRatio),
   );
@@ -806,6 +809,14 @@ function button(label, cb, hold) {
   } else b.onclick = cb;
   $(hold ? "nav" : "actions").append(b);
 }
+let hold=null;
+const vr=immersive(renderer,$("enter-vr"),note);
+renderer.xr.addEventListener('sessionstart',()=>{
+  hold?.suspend();keys.clear();vr.reset();focus=null;drawer(false);
+});
+renderer.xr.addEventListener('sessionend',()=>{
+  hold?.suspend();keys.clear();vr.reset();resize();save();
+});
 const station = pilotStation(renderer, KESTREL_SOURCE);
 const kit = instruments(scene, cam, station);
 // Physical controls, keys, touch and the optional flight log all resolve to
@@ -840,6 +851,7 @@ function cabin(){
   drawer(false);keys.clear();hud();
 }
 function currentAction(){
+  if(hold)return hold.command();
   const task=(id,label,run)=>({id,label,run});
   const from=(id,match,caption)=>{
     const b=actionByName(match);
@@ -905,8 +917,10 @@ const paths={
   target:'M12 2 22 12 12 22 2 12Z'
 };
 function prompt(){
-  document.body.dataset.view=station.cabin?'cabin':s.view;
+  document.body.dataset.view=hold?'hold':station.cabin?'cabin':s.view;
   const a=activeUI()&&deck.hidden?currentAction():null;
+  $('other-choice').hidden=!(a&&hold?.choices());
+  if(hold)$('use').querySelector("kbd").textContent=matchMedia("(pointer:coarse)").matches?"Use":"F · Use";
   use.hidden=!a;
   if(!a)return;
   if(use.dataset.id!==a.id||use.querySelector('b').textContent!==a.label){
@@ -923,11 +937,13 @@ function operate(){
   if(!activeUI()||!deck.hidden)return;
   const a=currentAction();
   if(!a)return;
+  if(hold){a.run();prompt();return}
   focus=null;station.press(a.id);if(station.inspecting&&a.run!==inspect&&a.id!=='power'){station.sit();hud()}a.run();prompt();
 }
 use.onclick=operate;
+$('other-choice').onclick=()=>{hold?.cycleChoice();prompt()};
 function pointAt(x,y){
-  if(!activeUI()||!deck.hidden||!station.active)return;
+  if(hold||!activeUI()||!deck.hidden||!station.active)return;
   const id=station.pick(x,y);
   // Keep the label still as a pointer travels from the part to Use.
   if(focus && (id===focus.id||!id) && Math.abs(x-focus.x)<=use.offsetWidth/2+4 && y<=focus.y+3 && y>=focus.y-84)return;
@@ -1162,6 +1178,15 @@ function hud() {
   $("actions").replaceChildren();
   $("nav").replaceChildren();
   const a = button;
+  if(hold){
+    $("title").textContent="Kestrel";
+    $("phase").textContent=s.hold.power?"GRAVITY ONLINE":"ZERO GRAVITY";
+    $("tip").textContent="Drag to look · WASD drift · Space / Ctrl up / down · X brake · Q change response";
+    $("stats").textContent="";
+    $("objective").textContent=beat()?.b.site??"Flight deck";
+    a("Forward",null,"KeyW");a("Back",null,"KeyS");a("Brake",null,"KeyX");
+    a("Replay message",()=>hold.narrate());a("Menu",()=>screen.pause());return;
+  }
   if (station.cabin) {
     a("Return to seat",cabin);
     if(status==="parked"&&!s.tether)a("Face airlock",()=>station.turnAft());
@@ -1958,7 +1983,7 @@ function camera(dt=1/60) {
   scene.fog = alt < 2400 ? fog : null;
 }
 let last = performance.now();
-function tick(now) {
+function tick(now,frame) {
   const dt = clamp((now - last) / 1000, 0, 0.25);
   last = now;
   if (!running && !opening && !document.hidden) {
@@ -1991,11 +2016,25 @@ function tick(now) {
     if (s.journey?.choices.length < 4) kit.perform(now / 1000);
     if (status === "foot")
       actors?.userData.animate?.(now / 1000, world.pos(n, alt));
-    renderer.render(scene, cam);
-    station.draw();
+    vr.draw(scene,cam);
+    station.draw(vr.draw);
+    vr.dialog(frame,dt,keys,$("journey"));
   }
   if (running && !opening && !paused && !document.hidden) {
     s.elapsed += dt;
+    if(hold){
+      if(performance.now()>messageTime)$("note").textContent="";
+      hold.step(dt,keys,frame);
+      prompt();
+      vr.prompt(frame,currentAction()?.label??"",$("note").textContent);
+      if((elapsedSave+=dt)>2){elapsedSave=0;save()}
+      return;
+    }
+    vr.controls(frame,dt,keys,currentAction(),operate,(dx,dy)=>{
+      if(route||chart||status==="parked")return;
+      f.applyAxisAngle(n,-dx*.005);
+      look=clamp(look-dy*.005,-1.56,1.56);
+    });
     const navigating = !!route || chart;
     const clip = route?.free ? 0.0005 : 0.08;
     if (cam.near !== clip) {
@@ -2129,15 +2168,15 @@ function tick(now) {
           $("title").textContent = "Lark · " + siteNames[s.reality];
       }
       prompt();
-      renderer.render(scene, cam);
-      station.draw();
+      vr.draw(scene,cam);
+      station.draw(vr.draw);
+      vr.prompt(frame,currentAction()?.label??"",$("note").textContent);
       if ((elapsedSave += dt) > 2) {
         elapsedSave = 0;
         save();
       }
     }
   }
-  requestAnimationFrame(tick);
 }
 canvas.onpointerdown = (e) => {
   if(!activeUI())return;
@@ -2151,7 +2190,8 @@ canvas.onpointermove = (e) => {
   if (!drag || opening || (route && !route.free) || paused) return;
   const dx = e.clientX - drag[0],
     dy = e.clientY - drag[1];
-  if(station.cabin||station.inspecting)station.glance(dx,dy);
+  if(hold)hold.glance(dx,dy);
+  else if(station.cabin||station.inspecting)station.glance(dx,dy);
   else if (route?.free) {
     freeStep(route, 0, dx * 0.005, -dy * 0.005, 0, 0, 0, false, false);
   } else if (chart) {
@@ -2196,7 +2236,7 @@ canvas.onpointerup = (e) => {
 };
 canvas.onpointercancel = () => (drag = null);
 canvas.onwheel = (e) => {
-  if(!activeUI()||station.cabin||station.inspecting)return;
+  if(hold||!activeUI()||station.cabin||station.inspecting)return;
   if (kit.active) {
     kit.adjust(e.deltaY);
     return;
@@ -2224,6 +2264,12 @@ window.onkeydown = (e) => {
   }
   if (["Space", "ArrowUp", "ArrowDown"].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
+  if(hold){
+    keys.add(e.code);
+    if(e.code==="KeyF"||e.code==="KeyE")operate();
+    if(e.code==="KeyQ"){hold.cycleChoice();prompt()}
+    return;
+  }
   if(e.code==="KeyH"){inspect();return}
   if(e.code==="KeyB"){cabin();return}
   if(e.code==="KeyE"&&!route&&!chart){
@@ -2288,6 +2334,7 @@ async function start(state) {
   keys.clear();
   drag = null;
   prev = "";
+  hold?.dispose();hold=null;vr.reset();
   s = state;
   s.view=s.view==="outside"?"outside":"inside";
   drawer(false); kit.hide();
@@ -2301,10 +2348,19 @@ async function start(state) {
   } finally {
     opening = false;
   }
+  if(s.hold&&!s.hold.complete){
+    hold=awakening(s,renderer,{save,note,chime,finish(){
+      hold.dispose();hold=null;vr.reset();station.sit();focus=null;keys.clear();
+      $("note").textContent="";prev="";hud();save();
+    }});
+    if(s.hold.rail)hold.narrate();
+    else if(!s.hold.grabbed)note("Pip · Vale? Something is floating beside your hand.",4600);
+  }
   running = true;
   document.body.dataset.playing="true";
+  hud();prompt();
   storage = screen.ready;
-  if (s.journey?.choices.length === 0)
+  if (!hold&&s.journey?.choices.length === 0)
     setTimeout(() => {
       if (running && !paused) openJourney();
     }, 800);
@@ -2318,6 +2374,7 @@ shell({
   objective: () =>
     s.journey ? (beat()?.b.title ?? "Expedition complete") : mission().title,
   freeze(title = false) {
+    hold?.suspend();
     drawer(false);
     if (title) {
       running = false;
@@ -2335,7 +2392,7 @@ shell({
 })
   .then((view) => {
     screen = view;
-    requestAnimationFrame(tick);
+    renderer.setAnimationLoop(tick);
     return screen.home();
   })
   .catch((e) => note(e.message, 60000));

@@ -1,3 +1,4 @@
+import { checkHold } from "./hold.js";
 import { campaign } from "./threadwater.js";
 let narrative;
 import { restore } from "./state.js";
@@ -5,6 +6,7 @@ import { character, threshold, skills, awards } from "./progress.js";
 const version = "expedition/1";
 export function hydrate(source, legacy = false) {
   const s = restore(source);
+  checkHold(s.hold,s);
   if (s.journey) {
     (narrative ??= campaign(THREADWATER_SOURCE)).validate(s.journey);
     if (

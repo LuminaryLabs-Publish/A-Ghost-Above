@@ -248,12 +248,12 @@ export function pilotStation(renderer,source){
     updateScreen({...state,power});
     eye.updateMatrixWorld();
   }
-  function draw(){
+  function draw(drawScene){
     if(!active||!root)return;
     const clear=renderer.autoClear;
     renderer.autoClear=false;
     renderer.clearDepth();
-    renderer.render(scene,eye);
+    if(drawScene)drawScene(scene,eye);else renderer.render(scene,eye);
     renderer.autoClear=clear;
   }
   function pick(x,y) {

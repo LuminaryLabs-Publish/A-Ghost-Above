@@ -1,6 +1,18 @@
 import { build } from "esbuild";
 import fs from "node:fs";
+import path from "node:path";
+const engineExports = JSON.parse(fs.readFileSync("../NexusEngine/package.json","utf8")).exports;
 const bundle = await build({
+  plugins: [{
+    name: "core-exports",
+    setup(b) {
+      b.onResolve({filter:/^nexusengine\//}, ({path:id}) => {
+        const entry=engineExports[id.replace(/^nexusengine/,".")];
+        if(typeof entry!=="string")throw Error("Missing Engine export "+id);
+        return {path:path.resolve("../NexusEngine",entry)};
+      });
+    }
+  }],
   entryPoints: ["src/game.js"],
   bundle: true,
   define: {

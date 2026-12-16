@@ -2,6 +2,19 @@
 
 [Play on GitHub Pages](https://luminarylabs-publish.github.io/A-Ghost-Above/)
 
+## Awakening · Kestrel
+
+Choose **Awakening · Kestrel**, **Begin expedition**, then an empty slot. The first four decisions of The Signal take place in the cargo hold. Pick up and release the orange, pull along the rail, follow the recording and restore gravity. Approach moves you into reach. Use the hatch and pilot seat to continue the same saved campaign via the CosmoScope at Lark.
+
+| Device | Cargo hold controls |
+| --- | --- |
+| Keyboard and mouse | Drag to look. WASD drifts, Space rises, Ctrl lowers, X brakes. F uses the prompt, Q cycles responses. |
+| Touch | Drag to look, tap the action to approach or use the next object. Tap Other response to change a decision. |
+| Standard gamepad | Left stick moves, right stick looks, A/B rise or lower. X or right trigger uses, Y cycles. |
+| WebXR | Start the game on a secure origin, then choose Enter VR on a compatible device. Point the controller at a target or reach for it. Hold grip or trigger for the orange and release to throw. Pinch is supported when joint tracking is available. The left stick moves, the primary face button cycles responses. In flight the right stick steers and trigger confirms the displayed action. |
+
+The game uses a seated, local reference space. Opening the headset session releases carried objects. In-game story prompts are mirrored to the headset, while title, storage and advanced flight menus use the browser display. End the session with the headset system controls to return to the same save. Headset ergonomics and controller profiles need hardware verification.
+
 ## Fly Kestrel
 
 Choose **New game** for a flight directly from the pilot seat. Point at a control or tap it, then press **F** or tap **Use**. The prompt changes with the selected instrument. Tap E to use the current action or hold E to roll. **Tab** or the upper-right button opens the full flight controls. **Esc** closes the current view before pausing.
@@ -32,7 +45,7 @@ The worlds are compact stylized spheres. Long voyages use compressed stellar dis
 
 ## Rebuild
 
-Use the sibling Engine and Kits revisions in .github/workflows/deploy.yml. Use Kits with src/continuum.js. Run npm ci, npm test and npm run build in the game checkout with Node 22. The generated index.html embeds game assets and scripts. The journey test expects Python Playwright and BROWSER_PATH pointing to a WebGL2-capable Chromium executable. Run python tests/journey.py index.html. Only index.html and the Three.js license go into the Pages artifact.
+Use the sibling NexusEngine, NexusEngine-Kits and NexusFactory-Kits revisions in .github/workflows/deploy.yml. Use Kits with src/continuum.js. Run npm ci, npm test and npm run build in the game checkout with Node 22. The generated index.html embeds game assets and scripts. The journey test expects Python Playwright and BROWSER_PATH pointing to a WebGL2-capable Chromium executable. Run `python tests/journey.py index.html` and `python tests/awakening.py index.html ../awakening-evidence flight`. Append `touch` to the second command for portrait emulation. Only index.html and the Three.js license go into the Pages artifact.
 
 ## Play evidence
 
