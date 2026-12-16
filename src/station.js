@@ -145,6 +145,40 @@ export function pilotStation(renderer,source){
     port.position.set(0,-.26,3.925);port.rotation.y=Math.PI;
     port.name='airlock-aperture';port.visible=false;
     root.add(port);nodes.set(port.name,port);
+    // Match the pressure-frame walls. Instruments here are local service
+    // panels, isolated from the pilot's forward picking volume.
+    for(const sign of [-1,1]){
+      const rack=new T.Group();
+      rack.rotation.y=-sign*Math.PI/2;
+      rack.position.set(sign*1.286,.035,-.13);
+      const housing=new T.MeshStandardMaterial({color:0x222d36,metalness:.38,roughness:.66});
+      const cover=new T.Mesh(new T.BoxGeometry(.83,.412,.065),housing);
+      rack.add(cover);
+      const trim=new T.MeshStandardMaterial({color:0x555c61,metalness:.56,roughness:.42});
+      for(let i=0;i<13;i++){
+        const slat=new T.Mesh(new T.BoxGeometry(.617,.013,.051),trim);
+        slat.position.set(0,-.158+i*.026,.045);slat.rotation.x=.44;rack.add(slat);
+      }
+      for(let i=0;i<5;i++){
+        const conduit=new T.Mesh(new T.CylinderGeometry(.014,.014,.93,10),trim);
+        conduit.rotation.z=Math.PI/2;conduit.position.set(0,.237+i*.045,.025);
+        rack.add(conduit);
+      }
+      for(const side of [-1,1]){
+        const tie=new T.Mesh(new T.BoxGeometry(.05,.245,.07),trim);
+        tie.position.set(side*.265,.33,.022);rack.add(tie);
+      }
+      rack.traverse(o=>delete o.userData.action);
+      root.add(rack);
+    }
+    const finishes=new Set();
+    root.traverse(o=>{
+      const m=o.material;
+      if(!m?.isMeshStandardMaterial||!m.map||finishes.has(m))return;
+      finishes.add(m);
+      m.bumpMap=m.map;m.bumpScale=.0015;
+      m.emissiveIntensity=Math.min(m.emissiveIntensity,.018);
+    });
     batch(root);sourceKey=key;
   }
 
@@ -274,7 +308,21 @@ export function pilotStation(renderer,source){
     return null;
   }
   return {
-    prepare,update,draw,pick,walk,visual,
+    prepare,update,draw,pick,walk,visual,scene,
+    bridge(){
+      const seat=get('seat-carriage');
+      const height=seat.position.y;
+      seat.position.y-=.42;
+      prop.visible=false;
+      lamp.position.z=-.19;
+      lamp.intensity=.48;
+      cool.intensity=.32;
+      sky.intensity=.78;
+      sun.position.set(2,4,-3);
+      sun.intensity=1.9;
+      updateScreen({alt:315000,speed:7100,drive:96,hull:100,reality:0,roll:0,power:true});
+      return ()=>{seat.position.y=height};
+    },
     get receipt(){return receipt},
     get cabin(){return walking},
     get active(){return active},

@@ -813,20 +813,21 @@ function button(label, cb, hold) {
 let hold=null;
 import {controllerMenu} from './xr-menu.js';
 const vr=immersive(renderer,$("enter-vr"),note);
-const consoleView=verseConsole(renderer);
+const station = pilotStation(renderer, KESTREL_SOURCE);
+const consoleView=verseConsole(renderer,station,skiff,lite);
 function displayMenu(frame,label,caption){
   if(!document.querySelector('#panel[open]'))return vr.menu(frame,label,caption);
   $('enter-vr').dataset.xrFocus=label;
   consoleView(performance.now(),label,caption,frame);
 }
-const headsetMenu=controllerMenu(renderer,displayMenu,drawer,()=>screen.pause());
+const headsetMenu=controllerMenu(renderer,displayMenu,drawer,()=>screen.pause(),consoleView.select);
 renderer.xr.addEventListener('sessionstart',()=>{
   headsetMenu.reset();hold?.suspend();keys.clear();vr.reset();focus=null;drawer(false);
 });
 renderer.xr.addEventListener('sessionend',()=>{
   headsetMenu.reset();hold?.suspend();keys.clear();vr.reset();resize();save();
 });
-const station = pilotStation(renderer, KESTREL_SOURCE);
+
 const kit = instruments(scene, cam, station);
 // Physical controls, keys, touch and the optional flight log all resolve to
 // available actions from the current scene. No clone of the flight simulation.
@@ -1951,6 +1952,7 @@ function camera(dt=1/60) {
     walk: keys.has("KeyW") || keys.has("KeyS"),
   });
   skiff.position.copy(world.pos(p.n, alt));
+  skiff.getObjectByName('landing-gear').visible=status!=='flight'||alt<55;
   skiff.quaternion.setFromRotationMatrix(basis(p.n, p.f));
   if (status === "flight") {
     skiff.rotateX(pitch);
@@ -2386,7 +2388,8 @@ shell({
     last = performance.now();
   },
 })
-  .then((view) => {
+  .then(async (view) => {
+    await station.prepare('Kestrel',0);
     screen = view;
     renderer.setAnimationLoop(tick);
     return screen.home();

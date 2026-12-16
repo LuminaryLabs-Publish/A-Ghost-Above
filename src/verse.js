@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {generateKestrel} from '../../NexusFactory-Kits/src/kestrel/index.js';
 import {buildModel} from '../../NexusFactory-Kits/src/kestrel/view.js';
-import {ship} from './models.js';
+
 
 function hardware(id,seed=17){
   return buildModel(T,generateKestrel(id,{seed,lod:0,wear:.46,value:.68}));
@@ -17,7 +17,7 @@ function decal(parent,w,h,x,y,z,width=1024){
 }
 
 // The camera follows the orbital radius. Only the feed moves, never the headset.
-function exterior(){
+function exterior(model){
   const sky=new T.Scene(), camera=new T.PerspectiveCamera(40,1.95,.1,500);
   sky.background=new T.Color(0x030918);
   let seed=938;
@@ -48,30 +48,77 @@ function exterior(){
     }`
   }));
   sky.add(planet);
-  const track=new T.Group(),craft=ship();
-  // Retract the landing feet and ramp for the orbital portrait.
-  for(const part of craft.children)if(part.position.y<1)part.visible=false;
+  const track=new T.Group(),craft=model.clone();
+  craft.getObjectByName('landing-gear').visible=false;
   sky.add(track);track.add(craft,camera);
   const sun=new T.DirectionalLight(0xffd097,3.6);sun.position.set(8,6,-4);
   sky.add(sun,new T.HemisphereLight(0xc5eaff,0x45668b,1.2));
-  const glow=decal(craft,1,1,1.92,1.57,2.64,128);
-  const g=glow.ctx.createRadialGradient(64,64,0,64,64,64);
-  g.addColorStop(0,'white');g.addColorStop(.45,'#69faff');g.addColorStop(1,'#00cfff00');
-  glow.ctx.fillStyle=g;glow.ctx.fillRect(0,0,128,128);
-  const twin=craft.children.at(-1).clone();twin.position.x*=-1;craft.add(twin);
-  camera.position.set(0,54,17);camera.lookAt(0,50,0);
-  return (renderer,t)=>{
+  camera.position.set(0,55,17);camera.lookAt(0,50,0);
+  const windowEye=new T.PerspectiveCamera(65,1,.025,500);
+  const windowMount=new T.Group();
+  track.add(windowMount);windowMount.add(windowEye);
+  windowMount.position.set(0,51.7,0);
+  windowMount.rotation.set(-.47,0,.21);
+  return (renderer,t,head)=>{
+    if(head){
+      windowEye.position.set(0,0,0);
+      windowEye.quaternion.copy(head.quaternion);
+      windowEye.fov=head.fov;windowEye.aspect=head.aspect;
+      windowEye.updateProjectionMatrix();
+      craft.visible=false;
+      renderer.render(sky,windowEye);
+      craft.visible=true;
+      return;
+    }
     track.rotation.z=-t*.009;
-    craft.position.set(4,51.2+.45*Math.sin(t*.32),0);
-    craft.rotation.set(.14,-.85+.19*Math.sin(t*.17),-.22);
+    craft.position.set(4.3,51.2+.45*Math.sin(t*.32),0);
+    craft.rotation.set(.14,-1.16+.49*Math.sin(t*.15),-.22);
     planet.material.uniforms.time.value=t;
     renderer.render(sky,camera);
   };
 }
 
-export function verseConsole(renderer){
-  const room=new T.Scene(),flat=new T.OrthographicCamera(),eye=new T.PerspectiveCamera(65,1,.02,12);
-  room.background=new T.Color(0x070e15);
+export function verseConsole(renderer,station,skiff,lite){
+  const room=station.scene,eye=new T.PerspectiveCamera(62,1,.025,500);
+  const panel=document.getElementById('panel');
+  let yaw=0,pitch=0,drag=null,close=false;
+  const center=()=>{
+    yaw=pitch=0;drag=null;close=false;
+    panel.classList.remove('looking');
+  };
+  panel.addEventListener('close',center);
+  const home=()=>panel.open&&panel.classList.contains('home')&&!renderer.xr.isPresenting;
+  panel.addEventListener('pointerdown',e=>{
+    if(!home()||e.target.closest('button,input,select'))return;
+    panel.setPointerCapture(e.pointerId);
+    drag={x:e.clientX,y:e.clientY};
+  });
+  panel.addEventListener('pointerup',e=>{
+    if(!drag||!home()||panel.classList.contains('looking'))return;
+    const unit=parseFloat(panel.style.getPropertyValue('--screen'));
+    if(Math.abs(e.clientX-innerWidth/2)<47*unit&&Math.abs(e.clientY-innerHeight/2-(close?0:16.67)*unit)<29*unit)close=!close;
+  });
+  panel.addEventListener('pointermove',e=>{
+    if(!drag||!home())return;
+    if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<2)return;
+    close=false;
+    yaw-=(e.clientX-drag.x)*.006;
+    pitch=T.MathUtils.clamp(pitch-(e.clientY-drag.y)*.006,-1.38,1.38);
+    drag={x:e.clientX,y:e.clientY};
+    panel.classList.add('looking');
+  });
+  panel.addEventListener('lostpointercapture',()=>drag=null);
+  document.addEventListener('keydown',e=>{
+    if(!home())return;
+    if(e.key==='Escape'||e.key==='Home'){e.preventDefault();center()}
+    if(e.key.startsWith('Arrow')){
+      close=false;e.preventDefault();panel.classList.add('looking');
+      yaw+=e.key==='ArrowLeft'?.12:e.key==='ArrowRight'?-.12:0;
+      pitch=T.MathUtils.clamp(pitch+(e.key==='ArrowUp'?.1:e.key==='ArrowDown'?-.1:0),-1.38,1.38);
+    }
+  });
+  document.getElementById('recenter').onclick=center;
+  renderer.xr.addEventListener('sessionstart',center);
   const rig=new T.Group(),monitor=hardware('display');
   rig.add(monitor);room.add(rig);
   monitor.traverse(o=>{if(['flight-graphics','label'].includes(o.name))o.visible=false});
@@ -79,23 +126,43 @@ export function verseConsole(renderer){
     const dial=hardware('dial');
     dial.scale.setScalar(.067);dial.position.set(.41*side,-.235,.055);rig.add(dial);
   }
-  const key=new T.DirectionalLight(0xffdbab,2);key.position.set(-2,4,3);
-  room.add(key,new T.HemisphereLight(0xc5e2ff,0x486274,1.3));
+  for(const sign of [-1,1]){
+    const strut=new T.Mesh(new T.BoxGeometry(.063,.23,.16),new T.MeshStandardMaterial({color:0x273037,metalness:.56,roughness:.54}));
+    strut.position.set(sign*.29,-.29,-.07);rig.add(strut);
+  }
   const {ctx}=decal(rig,.62,.044,0,.268,.084);
   ctx.fillStyle='#101b22';ctx.fillRect(0,0,1024,74);
   ctx.fillStyle='#ffe3a5';ctx.font='bold 39px monospace';ctx.textAlign='center';
   ctx.fillText('✦   A GHOST FROM ABOVE',512,50);
-  const target=new T.WebGLRenderTarget(1248,640);
+  const target=new T.WebGLRenderTarget(lite?624:1248,lite?320:640);
   const view=new T.Mesh(new T.PlaneGeometry(.78,.4),new T.MeshBasicMaterial({map:target.texture}));
   view.position.z=.089;rig.add(view);
-  const overlay=decal(rig,.78,.4,0,0,.09,1560),feed=exterior();
+  const overlay=decal(rig,.78,.4,0,0,.09,1560),feed=exterior(skiff);
   let previous='',last=-Infinity;
-  let session;
-  return (now,label,caption,frame)=>{
+
+  const pointer=new T.Mesh(new T.RingGeometry(.009,.014,20),new T.MeshBasicMaterial({color:0x98ffe2,depthTest:false,transparent:true}));
+  pointer.renderOrder=100;rig.add(pointer);
+  const ray=new T.Raycaster();
+  function select(frame,source){
+    pointer.visible=false;
+    if(!source?.targetRaySpace||!panel.classList.contains('home'))return;
+    const pose=frame.getPose(source.targetRaySpace,renderer.xr.getReferenceSpace());
+    if(!pose)return;
+    ray.ray.origin.copy(pose.transform.position);
+    ray.ray.direction.set(0,0,-1).applyQuaternion(pose.transform.orientation);
+    const hit=ray.intersectObject(view,false)[0];
+    if(!hit)return;
+    pointer.visible=true;
+    pointer.position.set((hit.uv.x-.5)*.78,(hit.uv.y-.5)*.4,.095);
+    if(hit.uv.x<.43)return Math.floor(((1-hit.uv.y)*800-130)/75);
+  }
+  function render(now,label,caption,frame){
     const xr=renderer.xr.isPresenting;
+    if(!xr)pointer.visible=false;
     const buttons=[...document.querySelectorAll('#contents button')].map(el=>el.textContent);
     const home=document.getElementById('panel').classList.contains('home');
-    const id=JSON.stringify([xr,home,buttons,label,caption]);
+    const looking=panel.classList.contains('looking');
+    const id=JSON.stringify([xr,home,looking,buttons,label,caption]);
     if(id!==previous){
       previous=id;
       const c=overlay.ctx;
@@ -105,7 +172,7 @@ export function verseConsole(renderer){
       c.fillStyle=fade;c.fillRect(0,0,1560,800);
       c.fillStyle='#92efda';c.font='bold 42px monospace';c.fillText('VERSECONSOLE',68,88);
       c.font='bold 24px monospace';c.fillText('●  LIVE   /   KESTREL',1190,80);
-      if(xr&&home){
+      if((xr||looking)&&home){
         buttons.forEach((s,i)=>{
           c.fillStyle=s===label?'#ffce85':'#e1f1ff';c.font='bold 40px sans-serif';
           c.fillText((s===label?'›  ':'   ')+s,54,182+i*75,600);
@@ -122,30 +189,32 @@ export function verseConsole(renderer){
       }
       overlay.map.needsUpdate=true;
     }
-    if(now-last>33||now<last){
+    if(now-last>(lite?80:33)||now<last){
       last=now;
       const old=renderer.getRenderTarget(),enabled=renderer.xr.enabled;
       try{renderer.xr.enabled=false;renderer.setRenderTarget(target);feed(renderer,now/1000)}
       finally{renderer.setRenderTarget(old);renderer.xr.enabled=enabled}
     }
-    if(!xr){
-      rig.rotation.y=0;
-      rig.position.set(0,innerWidth<=650&&innerHeight>innerWidth?innerHeight/(4*innerWidth):0,0);
-    }
-    const scale=Math.min(innerWidth*.97,innerHeight*1.55);
-    flat.right=innerWidth/(2*scale);flat.left=-flat.right;
-    flat.top=innerHeight/(2*scale);flat.bottom=-flat.top;
-    flat.position.z=1;flat.updateProjectionMatrix();
-    if(xr&&frame&&session!==frame.session){
-      const pose=frame.getViewerPose(renderer.xr.getReferenceSpace());
-      if(pose){
-        session=frame.session;
-        const rotation=new T.Euler().setFromQuaternion(new T.Quaternion().copy(pose.transform.orientation),'YXZ');
-        // WebXR replaces the camera pose. Anchor the monitor once per session.
-        rig.rotation.y=rotation.y;
-        rig.position.set(0,0,-.95).applyQuaternion(rig.quaternion).add(pose.transform.position);
-      }
-    }
-    renderer.render(room,xr?eye:flat);
+    const aspect=innerWidth/innerHeight;
+    eye.aspect=aspect;
+    eye.fov=2*Math.atan(close?Math.max(.31,.52/aspect):Math.max(.56,.55/aspect))*180/Math.PI;
+    eye.position.y=close?-.115:0;
+    eye.rotation.set(pitch,yaw,0,'YXZ');
+    eye.updateProjectionMatrix();
+    const scale=.69,depth=.735;
+    rig.scale.setScalar(scale);
+    rig.position.set(0,-.115,-depth-.09*scale);
+    const unit=innerHeight*scale/(2*depth*Math.tan(eye.fov*Math.PI/360))/100;
+    panel.style.setProperty('--screen',unit+'px');
+    panel.style.setProperty('--offset',close?'-14.5':'2');
+    const restore=station.bridge();
+    feed(renderer,now/1000,eye);
+    renderer.clearDepth();
+    const clear=renderer.autoClear;
+    renderer.autoClear=false;
+    rig.visible=true;
+    try{renderer.render(room,eye)}finally{restore();rig.visible=false;renderer.autoClear=clear}
   };
+  render.select=select;
+  return render;
 }

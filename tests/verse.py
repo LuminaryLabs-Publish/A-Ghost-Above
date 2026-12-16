@@ -31,6 +31,19 @@ with sync_playwright() as pw:
     assert one != two, 'Static home screen'
     if os.getenv('VERSE_CAPTURE'):
         Path(os.environ['VERSE_CAPTURE']).write_bytes(two)
+    page.mouse.move(65,210)
+    page.mouse.down()
+    page.mouse.move(589,210,steps=4)
+    page.mouse.up()
+    page.locator('#panel.looking').wait_for()
+    page.keyboard.press('Escape')
+    action(page,'New game')
+    page.keyboard.press('ArrowLeft')
+    page.locator('#recenter').click()
+    page.mouse.click(730,480)
+    page.wait_for_function("document.querySelector('#panel').style.getPropertyValue('--offset')==='-14.5'")
+    page.keyboard.press('Home')
+    print('Look, recenter and zoom passed')
     for name in ['Credits', 'Back', 'Settings', 'Apply', 'Load game', 'Back',
                  'New game', 'Begin expedition', 'Empty slot 1', 'Menu',
                  'Ship applications', 'Engineering', 'Back', 'Back', 'Resume',

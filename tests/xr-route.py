@@ -33,6 +33,11 @@ with sync_playwright() as pw:
   p.evaluate("y=>device.controllers.left.updateAxes('thumbstick',0,y)",y);wait(n)
   p.evaluate("device.controllers.left.updateAxes('thumbstick',0,0)");wait()
  try:
+  for angle in [1.55,3.14,0]:
+   p.evaluate('a=>device.quaternion.set(0,Math.sin(a/2),0,Math.cos(a/2))',angle)
+   wait(3)
+   assert label().startswith('Awakening')
+  print('Head turn and menu focus passed')
   for name in ['Awakening','Begin expedition','Empty slot 1']:choose(name)
   for i in range(22):
    p.wait_for_function("!!"+focus)

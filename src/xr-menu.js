@@ -1,5 +1,5 @@
 // Reuse live actions and their save/quest gates. Selection commits on release.
-export function controllerMenu(renderer, present, toggle, pause) {
+export function controllerMenu(renderer, present, toggle, pause, select) {
   let editing=null, previous={}, owner=null, index=0, armed=null, page=0;
   function reset(){editing=null;previous={};owner=null;armed=null;index=page=0}
   function update(frame, keys){
@@ -40,13 +40,18 @@ export function controllerMenu(renderer, present, toggle, pause) {
       return true;
     }
     const actions=Array.from(root.querySelectorAll('button,select,summary,input:not([type=file])'))
-      .filter(el=>el.id!=='enter-vr'&&el.id!=='start-vr'&&!el.closest('#nav')&&el.getClientRects().length);
+      .filter(el=>el.id!=='recenter'&&el.id!=='enter-vr'&&el.id!=='start-vr'&&!el.closest('#nav')&&el.getClientRects().length);
     if(root===deck&&!actions.some(a=>a.textContent==="Menu"))actions.push(pause);
     if(owner!==actions[0]){owner=actions[0];index=page=0;armed=null}
     if(!actions.length)return true;
     if(edge('next')||edge('prev')){
       index=(index+(edge('next')?1:-1)+actions.length)%actions.length;
       armed=null;
+    }
+    if(root.classList.contains('home')){
+      const source=sources.find(s=>s.gamepad?.buttons[0]?.pressed)||sources.find(s=>s.handedness==='right');
+      const aimed=select?.(frame,source);
+      if(edge('use')&&aimed>=0&&aimed<actions.length)index=aimed;
     }
     index%=actions.length;
     const el=actions[index];

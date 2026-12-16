@@ -293,6 +293,15 @@ body[data-view="hold"] #note:empty{display:none}
 #panel.home{width:93vw;height:92vh;padding:42vh 2vw 0;background:linear-gradient(transparent 40%,#04111cf5 52%);max-height:92vh}
 #panel.home button,#panel.home .alternatives button{font-size:14px;padding:7px}
 #panel.home #start-vr{position:static}}
+#panel #recenter{display:none}
+#panel.home{--unit:var(--screen,1vw);margin:auto;padding:0;max-width:none;max-height:none;width:100vw;height:100vh;cursor:grab;touch-action:none;overflow:hidden}
+#panel.home #contents{position:absolute;left:calc(50% - 36 * var(--unit));top:calc(50% + var(--offset,2) * var(--unit))}
+#panel.home button,#panel.home .alternatives button{font-size:clamp(12px,calc(2.15 * var(--unit)),24px);padding:calc(.65 * var(--unit)) calc(.8 * var(--unit));max-width:none;cursor:pointer}
+#panel.home #start-vr{position:absolute;top:3%;right:3%;bottom:auto;padding:10px 15px}
+#panel.home.looking #contents,#panel.home.looking #start-vr{display:none}
+#panel.home.looking #recenter{display:block;position:absolute;bottom:4vh;left:50%;transform:translateX(-50%);padding:10px 20px;background:#061822ee}
+#panel.home:not(.looking)::after{content:'Drag to look · Click ship to zoom';position:absolute;bottom:2%;left:50%;white-space:nowrap;transform:translateX(-50%);color:#e4e6de;background:#06131bbb;padding:6px 12px;font:12px system-ui;pointer-events:none}
+@media(max-width:620px),(max-height:470px){#panel.home #contents{left:4%;top:48%;background:#06141ee0;padding:6px;max-height:46vh;overflow:auto}#panel.home button,#panel.home .alternatives button{padding:5px 8px}}
 </style>
   </head>
   <body data-playing="false">
@@ -317,7 +326,7 @@ body[data-view="hold"] #note:empty{display:none}
       <div id="actions"></div>
     </footer>
     </section>
-    <dialog id="panel"><small>GHOST   /   EXPEDITION LOG</small><button hidden id="start-vr">Enter VR</button><div id="contents"></div><div id="warning" role="status"></div></dialog>
+    <dialog id="panel"><small>GHOST   /   EXPEDITION LOG</small><button hidden id="start-vr">Enter VR</button><button id="recenter">Return to console</button><div id="contents"></div><div id="warning" role="status"></div></dialog>
     <dialog id="book">
       <h2>Field journal</h2>
       <div id="entries"></div>

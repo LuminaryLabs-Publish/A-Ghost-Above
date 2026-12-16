@@ -29,43 +29,7 @@ const ivory = 0xe8e5d6,
   gold = 0xff792b,
   glass = 0x193955,
   lit = 0x83fffb;
-export function ship() {
-  const g = new T.Group();
-  orb(g, ivory, 0, 1.38, 0, 1.58, 0.88, 3.7);
-  orb(g, glass, 0, 1.98, -1, 1.11, 0.72, 1.88);
-  box(g, gold, 0, 2.18, 1, 0.5, 0.26, 2.45);
-  for (const side of [-1, 1]) {
-    const fin = box(g, ivory, 2.2 * side, 1.34, 0.58, 3.5, 0.24, 2.5);
-    fin.rotation.y = -side * 0.33;
-    box(g, gold, side * 3.69, 1.35, 1.07, 0.44, 0.29, 2.65).rotation.y =
-      -side * 0.33;
-    const x = side * 1.92;
-    solid(
-      g,
-      new T.CylinderGeometry(0.57, 0.46, 4, 12),
-      dark,
-      x,
-      1.57,
-      0.58,
-    ).rotation.x = Math.PI / 2;
-    solid(
-      g,
-      new T.CylinderGeometry(0.59, 0.59, 0.64, 12),
-      gold,
-      x,
-      1.57,
-      1.85,
-    ).rotation.x = Math.PI / 2;
-    solid(g, new T.CircleGeometry(0.39, 24), lit, x, 1.57, 2.6, false);
-    box(g, ivory, x, 2.45, 1.96, 0.16, 1.65, 1.18).rotation.x = 0.45;
-    for (const z of [-1.2, 1.2]) {
-      box(g, dark, 1.1 * side, 0.49, z, 0.18, 1.2, 0.18);
-      box(g, ivory, 1.1 * side, 0.13, z, 0.51, 0.2, 0.94);
-    }
-  }
-  box(g, dark, 0, 0.51, 3.17, 1.35, 0.14, 2.35).rotation.x = 0.39;
-  return g;
-}
+export {ship} from './hull.js';
 export function station(group, w, world, s, region, engine) {
   const { site, pos } = world,
     blocks = [],
