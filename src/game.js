@@ -1,3 +1,4 @@
+import {beforeSky} from './before-sky.js';
 import {verseConsole} from './verse.js';
 import { awakening } from "./awakening.js";
 import { immersive } from "./immersive.js";
@@ -862,6 +863,8 @@ function cabin(){
 }
 function currentAction(){
   if(hold)return hold.command();
+  if(s.dawn?.step===13 && status==='flight' && !chart && !route)
+    return auto==='orbit'?null:{id:'launch',label:'Ignite engines',run:()=>guide('orbit')};
   const task=(id,label,run)=>({id,label,run});
   const from=(id,match,caption)=>{
     const b=actionByName(match);
@@ -1189,6 +1192,14 @@ function hud() {
   $("nav").replaceChildren();
   const a = button;
   if(hold){
+    if(s.dawn?.step<12){
+      $("title").textContent="Before the Sky";
+      $("phase").textContent=s.dawn.step<7?"LOWER QUAY":"THE OTHER SHORE";
+      $("stats").textContent=$("objective").textContent="";
+      $("tip").textContent="Drag to look · WASD walk · F interact";
+      a("Walk",null,"KeyW");a("Back",null,"KeyS");
+      a("Listen again",()=>hold.narrate());a("Menu",()=>screen.pause());return;
+    }
     $("title").textContent="Kestrel";
     $("phase").textContent=s.hold.power?"GRAVITY ONLINE":"ZERO GRAVITY";
     $("tip").textContent="Drag to look · WASD drift · Space / Ctrl up / down · X brake · Q change response";
@@ -2142,6 +2153,15 @@ function tick(now,frame) {
         velocity = 0;
         auto = "";
       }
+      if(s.dawn?.step===13 && alt>=world.R*2.12){
+        s.dawn.step=14;chime();note("A GHOST ABOVE",5000);
+        const expeditionState=s;
+        setTimeout(()=>{
+          if(running&&s===expeditionState&&!paused&&s.journey?.choices.length===4)
+            note("The Signal · Pip: Raise the CosmoScope to trace the transmission near Orra.",8500);
+        },5100);
+        save();
+      }
       terrain.update(n, alt);
       camera(dt);
       outpost.animate(s.elapsed, world.pos(n, alt));
@@ -2347,14 +2367,27 @@ async function start(state) {
     opening = false;
   }
   if(s.hold&&!s.hold.complete){
-    hold=awakening(s,renderer,{save,note,chime,finish(){
+    function aboard(){
+      hold=awakening(s,renderer,{save,note,chime,finish(){
       hold.dispose();hold=null;vr.reset();station.sit();focus=null;keys.clear();
+      if(s.dawn?.step===12){
+        s.dawn.step=13;alt=2;velocity=0;look=0;auto="";motion=[0,0,0];
+        prev="";hud();prompt();note("Pip · I can take us above the clouds. Put your hand on the ignition.",9000);
+        save();return;
+      }
       prev="";hud();prompt();
       note("The Signal · Pip: Raise the CosmoScope to trace the transmission near Orra.",8500);
       save();
     }});
     if(s.hold.rail)hold.narrate();
-    else if(!s.hold.grabbed)note("Pip · Vale? Something is floating beside your hand.",4600);
+    else if(!s.hold.grabbed)note(s.dawn?"The orange slips from your pocket. It hangs in the air.":"Pip · Vale? Something is floating beside your hand.",6200);
+    }
+    if(s.dawn?.step<12){
+      hold=beforeSky(s,renderer,skiff,{save,note,chime,board(){
+        hold.dispose();keys.clear();focus=null;vr.reset();aboard();hud();prompt();save();
+      }});
+      hold.narrate();
+    }else aboard();
   }
   running = true;
   document.body.dataset.playing="true";

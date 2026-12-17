@@ -130,7 +130,7 @@ export async function shell({
     return [
       id,
       s.profile.name,
-      s.hold && !s.hold.complete ? "Awakening" : s.journey ? (s.journey.choices.length === 4 ? "The Signal" : "Campaign") : "Survey",
+      s.dawn?.step<12 ? "Before the Sky" : s.dawn?.step===13 ? "First flight" : s.hold && !s.hold.complete ? "Awakening" : s.journey ? (s.journey.choices.length === 4 ? "The Signal" : "Campaign") : "Survey",
       "Lv " + s.profile.level,
       s.seed,
       "S" + (s.id + 1),
@@ -157,7 +157,7 @@ export async function shell({
     button("Back", home);
   }
   function create(rows) {
-    show("The Awakening", "Aboard Kestrel · Reality A");
+    show("Before the Sky", "Lark · The morning of the last ferry");
     const name = field("Name", "Wayfarer"),
       seed = field("Universe", "Aster-17"),
       job = field("Background", "Surveyor", ["Surveyor", "Pilot", "Ecologist"]),
@@ -182,6 +182,7 @@ export async function shell({
         reality: 0,
         elapsed: 0,
         profile: character(name.value.trim(), job.value, mode.value),
+        dawn: {step:0,x:0,z:5,yaw:0,pitch:-.26},
         hold: initialHold(),
         journey: story.begin(),
       };

@@ -7,6 +7,14 @@ const version = "expedition/1";
 export function hydrate(source, legacy = false) {
   const s = restore(source);
   checkHold(s.hold,s);
+  if(s.dawn!==undefined){
+    const a=s.dawn;
+    if(!a||!s.hold||!Number.isInteger(a.step)||a.step<0||a.step>14||
+       ![a.x,a.z,a.yaw,a.pitch].every(Number.isFinite)||
+       (a.step<12&&(s.hold.grabbed||s.journey?.choices.length))||
+       (a.step<13&&s.hold.complete)||(a.step>=13&&!s.hold.complete))
+      throw Error("Invalid opening checkpoint");
+  }
   if (s.journey) {
     (narrative ??= campaign(THREADWATER_SOURCE)).validate(s.journey);
     if (
