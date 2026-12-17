@@ -16,6 +16,7 @@ const bundle = await build({
   entryPoints: ["src/game.js"],
   bundle: true,
   define: {
+    LARK_SOURCE: JSON.stringify(fs.readFileSync("content/lark.nexus","utf8")),
     KESTREL_SOURCE: JSON.stringify(fs.readFileSync("content/kestrel.nexus", "utf8")),
     THREADWATER_SOURCE: JSON.stringify(
       fs.readFileSync("content/threadwater.nexus", "utf8"),

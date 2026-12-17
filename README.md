@@ -2,9 +2,13 @@
 
 [Play on GitHub Pages](https://luminarylabs-publish.github.io/A-Ghost-Above/)
 
+## Lark · The journal
+
+Open New Game in the journal, choose Begin expedition and select an empty slot. Pocket the orange and stand up. Drag to look and walk with WASD. Move right from the desk through the automatic door. Press M for the map. Explore either bank, then catch the hill tram just outside your home to reach the observatory. Save and return to the menu to resume your walk later.
+
 ## Awakening · Kestrel
 
-Choose **New Game**, **Begin expedition**, then an empty slot. The first four decisions of The Signal take place in the cargo hold. Pick up and release the orange, pull along the rail, follow the recording and restore gravity. Approach moves you into reach. Use the hatch and pilot seat to continue the same saved campaign via the CosmoScope at Lark.
+The first four decisions of The Signal take place in the cargo hold. Pick up and release the orange, pull along the rail, follow the recording and restore gravity. Approach moves you into reach. Use the hatch and pilot seat to continue the same saved campaign via the CosmoScope at Lark.
 
 | Device | Cargo hold controls |
 | --- | --- |

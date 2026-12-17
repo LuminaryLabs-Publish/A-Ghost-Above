@@ -200,7 +200,7 @@ export async function shell({
     if (rows.length) button("Continue", () => begin(rows[0].id, rows[0].s));
     button("New Game", () => create(rows));
     button("Load game", () => {
-      show("Flight records", problem);
+      show("Saved journeys", problem);
       for (const v of rows) button(summary(v), () => begin(v.id, v.s));
       const file = document.createElement("input");
       file.type = "file";
@@ -336,7 +336,8 @@ export async function shell({
   }
   function pause() {
     freeze();
-    show("VerseConsole", objective());
+    const onLark=state.dawn?.step<12;
+    show(onLark?"Field journal":"VerseConsole",onLark?"Before the Sky":objective());
     button("Resume", back);
     button("Character & inventory", gear);
     button("Save game", async () => {
@@ -357,7 +358,7 @@ export async function shell({
       state = null;
       await home();
     });
-    button("Ship applications", applications);
+    if(!onLark)button("Ship applications", applications);
     button("Quit without saving", () => {
       show("Leave without saving?");
       button("Cancel",pause);

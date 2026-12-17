@@ -1,5 +1,5 @@
 import {beforeSky} from './before-sky.js';
-import {verseConsole} from './verse.js';
+import {neighborhood} from './lark/visit.js';
 import { awakening } from "./awakening.js";
 import { immersive } from "./immersive.js";
 import { pilotStation } from "./station.js";
@@ -815,13 +815,13 @@ let hold=null;
 import {controllerMenu} from './xr-menu.js';
 const vr=immersive(renderer,$("enter-vr"),note);
 const station = pilotStation(renderer, KESTREL_SOURCE);
-const consoleView=verseConsole(renderer,station,skiff,lite);
+let lark;
 function displayMenu(frame,label,caption){
   if(!document.querySelector('#panel[open]'))return vr.menu(frame,label,caption);
   $('enter-vr').dataset.xrFocus=label;
-  consoleView(performance.now(),label,caption,frame);
+  lark.menu(performance.now(),label,frame);vr.prompt(frame,label,caption,true);
 }
-const headsetMenu=controllerMenu(renderer,displayMenu,drawer,()=>screen.pause(),consoleView.select);
+const headsetMenu=controllerMenu(renderer,displayMenu,drawer,()=>screen.pause());
 renderer.xr.addEventListener('sessionstart',()=>{
   headsetMenu.reset();hold?.suspend();keys.clear();vr.reset();focus=null;drawer(false);
 });
@@ -1198,6 +1198,11 @@ function hud() {
       $("stats").textContent=$("objective").textContent="";
       $("tip").textContent="Drag to look · WASD walk · F interact";
       a("Walk",null,"KeyW");a("Back",null,"KeyS");
+      if(hold.city){
+        a("Left",null,"KeyA");a("Right",null,"KeyD");
+        a("Map",()=>hold.toggleMap())
+        $("tip").textContent="Drag to look · WASD walk · Shift run · M map · F interact"
+      }
       a("Listen again",()=>hold.narrate());a("Menu",()=>screen.pause());return;
     }
     $("title").textContent="Kestrel";
@@ -2010,7 +2015,7 @@ function tick(now,frame) {
   last = now;
   if(!opening&&headsetMenu.update(frame,keys))return;
   if(!opening&&!document.hidden&&document.querySelector('#panel[open]')){
-    consoleView(now);
+    lark.menu(now);
     return;
   }
   if (
@@ -2154,7 +2159,7 @@ function tick(now,frame) {
         auto = "";
       }
       if(s.dawn?.step===13 && alt>=world.R*2.12){
-        s.dawn.step=14;chime();note("A GHOST ABOVE",5000);
+        s.dawn.step=14;look=-1.49;chime();note("A GHOST ABOVE",5000);
         const expeditionState=s;
         setTimeout(()=>{
           if(running&&s===expeditionState&&!paused&&s.journey?.choices.length===4)
@@ -2200,10 +2205,14 @@ canvas.onpointerdown = (e) => {
   if(!activeUI())return;
   if(!deck.hidden){drawer(false);return;}
   focus=null;
+  if(hold?.city&&e.pointerType==="touch"&&e.clientX<innerWidth*.42){
+    hold.stick(e,0);canvas.setPointerCapture(e.pointerId);return
+  }
   drag = [e.clientX, e.clientY, e.clientX, e.clientY];
   canvas.setPointerCapture(e.pointerId);
 };
 canvas.onpointermove = (e) => {
+  if(hold?.city&&hold.stick(e,1))return;
   if(!drag&&e.pointerType==="mouse"){pointAt(e.clientX,e.clientY);return;}
   if (!drag || opening || (route && !route.free) || paused) return;
   const dx = e.clientX - drag[0],
@@ -2228,7 +2237,9 @@ canvas.onpointermove = (e) => {
   drag[0] = e.clientX;
   drag[1] = e.clientY;
 };
+canvas.addEventListener("lostpointercapture",e=>{if(hold?.city)hold.stick(e,2)});
 canvas.onpointerup = (e) => {
+  if(hold?.city&&hold.stick(e,2))return;
   if(drag&&!chart&&Math.hypot(e.clientX-drag[2],e.clientY-drag[3])<6)pointAt(e.clientX,e.clientY);
   if (
     chart &&
@@ -2283,6 +2294,7 @@ window.onkeydown = (e) => {
   if (["Space", "ArrowUp", "ArrowDown"].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   if(hold){
+    if(hold.city&&e.code==="KeyM"){hold.toggleMap();return}
     keys.add(e.code);
     if(e.code==="KeyF"||e.code==="KeyE")operate();
     if(e.code==="KeyQ"){hold.cycleChoice();prompt()}
@@ -2382,12 +2394,24 @@ async function start(state) {
     if(s.hold.rail)hold.narrate();
     else if(!s.hold.grabbed)note(s.dawn?"The orange slips from your pocket. It hangs in the air.":"Pip · Vale? Something is floating beside your hand.",6200);
     }
-    if(s.dawn?.step<12){
+    function hill(){
       hold=beforeSky(s,renderer,skiff,{save,note,chime,board(){
         hold.dispose();keys.clear();focus=null;vr.reset();aboard();hud();prompt();save();
       }});
       hold.narrate();
-    }else aboard();
+    }
+    if(s.dawn?.step<2){
+      if(lark.seed!==s.seed){
+        const next=await neighborhood(renderer,s.seed);lark.dispose();lark=next;
+      }
+      hold=lark.visit(s,{save,note,chime,ride(){
+        hold.dispose();keys.clear();focus=null;vr.reset()
+        Object.assign(s.dawn,{step:2,x:0,z:-4,pitch:0,yaw:0});delete s.dawn.walk
+        hill();hud();prompt();save()
+      }})
+      hold.narrate()
+    }else if(s.dawn?.step<12)hill()
+    else aboard();
   }
   running = true;
   document.body.dataset.playing="true";
@@ -2424,7 +2448,7 @@ shell({
   },
 })
   .then(async (view) => {
-    await station.prepare('Kestrel',0);
+    lark=await neighborhood(renderer,'Aster-17');
     screen = view;
     renderer.setAnimationLoop(tick);
     return screen.home();

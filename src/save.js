@@ -9,6 +9,13 @@ export function hydrate(source, legacy = false) {
   checkHold(s.hold,s);
   if(s.dawn!==undefined){
     const a=s.dawn;
+    if(a?.walk!==undefined){
+      const p=a.walk;
+      if(!p||a.step>1||![p.x,p.z,p.yaw,p.pitch,p.door].every(Number.isFinite)||
+        Math.abs(p.x)>244||p.z< -457||p.z>245||Math.abs(p.pitch)>1.41||
+        p.door<0||p.door>1||typeof p.seated!=="boolean")
+        throw Error("Invalid Lark location");
+    }
     if(!a||!s.hold||!Number.isInteger(a.step)||a.step<0||a.step>14||
        ![a.x,a.z,a.yaw,a.pitch].every(Number.isFinite)||
        (a.step<12&&(s.hold.grabbed||s.journey?.choices.length))||

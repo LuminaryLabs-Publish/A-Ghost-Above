@@ -1,0 +1,9 @@
+{
+ "kind":"producer","id":"lark","version":"1",
+ "inputs":{"seed":"string"},"outputs":{"world":"object"},
+ "steps":[
+  {"id":"room","use":"lark-home","version":"2","bind":{"seed":"input.seed"}},
+  {"id":"town","use":"quay","version":"1","bind":{"home":"room.home"}}
+ ],
+ "publish":{"world":"town.world"}
+}

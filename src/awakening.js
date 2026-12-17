@@ -13,6 +13,7 @@ const hands=['left','right'];
 // Only the existing campaign producer commits choices, memory and consequences.
 export function awakening(s,renderer,{save,finish,note,chime}) {
   const a=s.hold, view=holdView(s.seed), {eye,scene}=view;
+  view.update(a,s.elapsed,0); // Place saved fixtures before the first interaction query.
   const rig=createXRRig({locomotion:{mode:a.power?'grounded':'zero-gravity'}});
   const rotation=new T.Quaternion(), tracking=new T.Vector3(), vrEye=new T.PerspectiveCamera(70,1,.024,24);
   const origin=new T.Group();origin.add(vrEye);scene.add(origin);

@@ -40,7 +40,21 @@ def play_opening(page):
     """Play through the physical hold and the first signal without game hooks."""
     from playwright.sync_api import expect
     use = page.locator('#use')
-    for text in ['Pocket the orange', 'Catch the hill tram', 'Wind the clock', 'Align the telescope',
+    for name in ['Pocket the orange','Stand up']:
+        expect(use).to_contain_text(name,timeout=90000)
+        use.click()
+    page.keyboard.down('d')
+    try:
+        expect(use).to_contain_text('Catch the hill tram',timeout=90000)
+    finally:
+        page.keyboard.up('d')
+    use.click()
+    finish_opening(page)
+
+def finish_opening(page):
+    from playwright.sync_api import expect
+    use=page.locator('#use')
+    for text in ['Wind the clock', 'Align the telescope',
                  'Turn the brass dial', 'Answer the receiver', 'Reach for Iona', 'Call out for Iona',
                  'Measure the tracks', 'Follow the footprints', 'Touch the hatch', 'Step inside',
                  'Take orange', 'Release orange', 'Pull along rail', 'Pull the yellow loop',
