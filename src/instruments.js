@@ -112,6 +112,7 @@ export function instruments(scene, cam, station) {
       cam.lookAt(base.clone().addScaledVector(n, 1.5).addScaledVector(aim, 4));
     }
     marker.visible = !!point;
+    marker.scale.setScalar(scope && point ? Math.max(1,(base.length()-world.R)/260) : 1);
     if (point) {
       marker.position.copy(world.pos(point, 0));
       marker.quaternion.setFromUnitVectors(V(0, 1, 0), point);

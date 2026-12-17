@@ -59,7 +59,7 @@ def finish_opening(page):
                  'Measure the tracks', 'Follow the footprints', 'Touch the hatch', 'Step inside',
                  'Take orange', 'Release orange', 'Pull along rail', 'Pull the yellow loop',
                  'Heat the glass', 'Restore gravity', 'Lift out the hammer', 'Call for help',
-                 'Open flight hatch', 'Pilot seat', 'Ignite engines', 'CosmoScope', 'Orra']:
+                 'Open flight hatch', 'Pilot seat', 'Ignite engines', 'CosmoScope']:
         expect(use).to_be_visible(timeout=90000)
         import re
         expect(use).to_contain_text(re.compile('Approach|'+re.escape(text)),timeout=60000)
@@ -68,7 +68,16 @@ def finish_opening(page):
         expect(use).to_contain_text(text, timeout=60000)
         use.click()
         print(text, flush=True)
+    page.mouse.move(512,360);page.mouse.down();page.mouse.move(530,388,steps=6);page.mouse.up()
+    page.keyboard.press('j')
+    expect(page.get_by_text('Look for the three arches',exact=False)).to_be_visible(timeout=15000)
+    assert not page.get_by_role('button',name='Mark Threadwater',exact=True).is_visible()
+    print('PASS wrong aim blocks the story',flush=True)
+    action(page, 'Guide me').click()
+    expect(use).to_contain_text('Orra',timeout=15000)
+    page.keyboard.press('j')
     action(page, 'Mark Threadwater').click()
+    print('PASS aligned aim advances Threadwater',flush=True)
     action(page, 'Resume exploration').click()
 
 

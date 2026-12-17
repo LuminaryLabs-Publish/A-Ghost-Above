@@ -5,13 +5,15 @@ root=pathlib.Path(sys.argv[2])
 root.mkdir(exist_ok=True,parents=True)
 data=pathlib.Path(sys.argv[1]).read_bytes()
 print('SOURCE',hashlib.sha256(data).hexdigest(),flush=True)
-url="https://luminarylabs-publish.github.io/A-Ghost-Above/"
+direct=os.getenv("LOCAL_FILE")=="1"
+cohesion=os.getenv("THREADWATER_COHESION")=="1"
+url=pathlib.Path(sys.argv[1]).resolve().as_uri() if direct else "https://luminarylabs-publish.github.io/A-Ghost-Above/"
 errors=[]
 active=0
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.getenv('BROWSER_PATH','/tmp/chromium'),args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader'])
  p=b.new_page(viewport={'width':1024,'height':680})
- p.route(url,lambda r:r.fulfill(body=data,content_type='text/html'))
+ if not direct: p.route(url,lambda r:r.fulfill(body=data,content_type='text/html'))
  p.on('pageerror',lambda e:(print('ERROR',e),errors.append(str(e))))
  p.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
  p.set_default_timeout(45000)
@@ -45,6 +47,45 @@ with sync_playwright() as pw:
    if line!=current:active+=held
    print(current)
   raise RuntimeError('No path')
+ def read_bearing():
+  line=objective()
+  match=re.search(r'(?:(Left|Right) (\d+)°|Ahead)',line)
+  if not match: raise AssertionError("No bearing: "+line)
+  return (int(match[2]) * (-1 if match[1]=="Left" else 1)) if match[1] else 0
+ def aim_by_bearing():
+  for i in range(8):
+   angle=read_bearing()
+   if abs(angle)<=3:return
+   p.locator('#controls').click()
+   pixels=max(-230,min(230,angle*math.pi/0.9))
+   p.mouse.move(512,400);p.mouse.down()
+   p.mouse.move(512+pixels,400,steps=7);p.mouse.up()
+   p.wait_for_timeout(210)
+  assert abs(read_bearing())<=3
+ def sail():
+  from playwright.sync_api import expect
+  use=p.locator('#use')
+  for step in range(22):
+   line=objective()
+   d=float(re.findall(r'([0-9.]+) m',line)[-1])
+   p.locator('#controls').click()
+   if use.is_visible() and 'Haul up the wet sail' in use.inner_text():break
+   # Rotate using the named waypoint, not the optional Face Landmark action.
+   aim_by_bearing()
+   p.locator('#controls').click()
+   p.keyboard.down('w')
+   try:p.wait_for_timeout(int(max(220, min(2000, 150*(d-2.2)))))
+   finally:p.keyboard.up('w')
+   p.wait_for_timeout(180)
+  else: raise AssertionError("No path to the sheet")
+  snap("wet-sail")
+  use.click()
+  expect(use).to_contain_text("Read the flood marks",timeout=17000)
+  snap("dry-sail")
+  use.click()
+  reveal(p)
+  expect(p.locator('#objective')).to_contain_text("Split pass",timeout=15000)
+  print("PASS world skiff action: haul, dry, read; next objective Split pass",flush=True)
  try:
   from controls import new_campaign, play_opening
   p.goto(url)
@@ -52,9 +93,17 @@ with sync_playwright() as pw:
   snap('awakening')
   play_opening(p)
   snap('signal')
+  if cohesion:
+   assert "Coastal skiff" in objective()
+   assert re.search(r"(Left|Right) \d+°|Ahead",objective())
+   snap('named-flight-bearing')
   action('Descend to surface');action('Land here');action('Exit ship')
   action('Change view');p.wait_for_timeout(750);snap('foot')
-  for i,a in enumerate(['Dry the sail','Bring the pencil','Lift the nest to safety','Repair the wheel','Tie the lace to the handle','Hold the crossing ring','Fit the hinges']):
+  choices=['Dry the sail','Bring the pencil','Lift the nest to safety','Repair the wheel','Tie the lace to the handle','Hold the crossing ring','Fit the hinges']
+  if cohesion:
+   sail()
+   choices=choices[1:]
+  for i,a in enumerate(choices):
    approach();action('Story');wait(a);snap('scene'+str(i));action(a);action('Resume exploration')
    p.wait_for_timeout(850)
   reveal(p)
@@ -65,5 +114,7 @@ with sync_playwright() as pw:
   assert not errors,errors
   print('PASS',active)
  except:
-  snap("error");print(p.locator('body').inner_text()[:1000],errors);raise
+  if not p.is_closed():
+   snap("error");print(p.locator('body').inner_text()[:1000],errors)
+  raise
  finally:b.close()

@@ -1,4 +1,5 @@
 import { campaign } from "./threadwater.js";
+import { threadwater, isSkiffBeat } from "./lark-geography.js";
 import { award } from "./progress.js";
 export const story = campaign(THREADWATER_SOURCE);
 const { beats, scenes, promises } = story.data;
@@ -15,8 +16,24 @@ export function destinationOf(i) {
     orbit,
     system,
     reality,
-    site: b.point,
+    site: isSkiffBeat(b) ? threadwater.bank : b.point,
   };
+}
+export async function commitBeat(api, next, j) {
+  const s = api.state(), q = s.journey, i = q.choices.length;
+  if (api.requirement(next)) throw Error("Position changed");
+  const out = await story.act(q, j, next.b.zone);
+  if (api.state() !== s || s.journey !== q || api.requirement(next))
+    throw Error("Position changed");
+  if (i === 27 && !(await api.save(true)))
+    throw Error("Checkpoint unavailable. Resolve storage before choosing.");
+  if (i === 10) await api.apply(i, j);
+  s.journey = out.state;
+  const xp = [0, 0, 150, 0, 200, 250, 0, 150, 0, 0, 250][i] ??
+    (i === 28 ? 500 : 125);
+  if (xp) award(s.profile, "chapter/" + i, xp);
+  if (i !== 10) await api.apply(i, j);
+  await api.save();
 }
 export function panel(api) {
   const el = document.createElement("dialog");
@@ -135,20 +152,7 @@ export function panel(api) {
           }),
         );
         async function advance(j) {
-          if (api.requirement(next)) throw Error("Position changed");
-          const out = await story.act(q, j, b.zone);
-          if (i === 27 && !(await api.save(true)))
-            throw Error(
-              "Checkpoint unavailable. Resolve storage before choosing.",
-            );
-          if (i === 10) await api.apply(i, j);
-          s.journey = out.state;
-          const xp =
-            [0, 0, 150, 0, 200, 250, 0, 150, 0, 0, 250][i] ??
-            (i === 28 ? 500 : 125);
-          if (xp) award(s.profile, "chapter/" + i, xp);
-          if (i !== 10) await api.apply(i, j);
-          await api.save();
+          await commitBeat(api, next, j);
           show();
         }
       }

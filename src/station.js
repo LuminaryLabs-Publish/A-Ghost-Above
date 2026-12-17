@@ -1,3 +1,4 @@
+import { looks } from "./visual-language.js";
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {buildModel} from '../../NexusFactory-Kits/src/kestrel/view.js';
@@ -92,7 +93,7 @@ export function pilotStation(renderer,source){
   const eye=new T.PerspectiveCamera(68,1,.025,12),ray=new T.Raycaster();
   const lamp=new T.PointLight(0xffc781,1.08,3),cool=new T.PointLight(0x52bfc3,.29,2.2);
   lamp.position.set(-.39,.38,-.19);cool.position.set(.43,.22,-.33);
-  const sky=new T.HemisphereLight(0xcce1f3,0x623e27,1.1),sun=new T.DirectionalLight(0xffe5c2,1.2);
+  const sky=new T.HemisphereLight(looks.origin.fill,0x624d40,1.14),sun=new T.DirectionalLight(looks.meridian.key,1.19);
   scene.add(lamp,cool,sky,sun);
   let lockSign, hatches=[], hatchOpen=0, lockRequested=false;
   let inspection=null, joints=[], meters=[], glass=[], polarized=false;

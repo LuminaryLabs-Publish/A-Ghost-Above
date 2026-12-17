@@ -1,3 +1,4 @@
+import { LARK_SCALE } from "./lark-scale.js";
 import { character, skills, train, threshold } from "./progress.js";
 import { hydrate, vault, unpack } from "./save.js";
 import { story } from "./journey.js";
@@ -179,6 +180,7 @@ export async function shell({
       const s = {
         ...initial(),
         seed: seed.value,
+        planetScale: LARK_SCALE,
         reality: 0,
         elapsed: 0,
         profile: character(name.value.trim(), job.value, mode.value),

@@ -1,3 +1,4 @@
+import { finish, floodLook, lantern } from "./visual-language.js";
 import * as T from "three";
 import { solid } from "./models.js";
 import { V, rand } from "./geo.js";
@@ -19,6 +20,7 @@ export function valley(group, w, world, q) {
   const copper = 0xb66636,
     slate = 0x293340,
     cloth = 0xdac9a0;
+  const floodState = floodLook(q.choices);
   const rain = w.reality === 0,
     city = w.reality === 1;
   const threshold = spot(18, -85);
@@ -74,7 +76,9 @@ export function valley(group, w, world, q) {
       block(g, slate, 0, h, 0, 7.6, 0.5, 5.5);
       for (let j = 2; j < h; j += 3)
         block(g, 0xffce83, -side * 3.51, j, 0, 0.15, 0.84, 3.8);
-      block(g, copper, -side * 4.3, 4, 0, 1.4, 0.2, 6);
+      finish(block(g, copper, -side * 4.3, 4, 0, 1.4, 0.2, 6),'brass');
+      for(const k of [-2,0,2])block(g,slate,-side*3.43,h*.51,k,.12,h*.92,.12);
+      if(i%2===0)lantern(g,-side*4.5,4.31,.72,0xffc58c,.9);
       if (i % 4 === 0) block(g, slate, -side * 10, 5, 0, 16, 0.5, 1.6);
     } else if (!rain) {
       const roof = solid(
@@ -87,6 +91,8 @@ export function valley(group, w, world, q) {
       );
       roof.rotation.y = 0.785;
       block(g, slate, 0, 1, 2.42, 1.4, 2, 0.1);
+      finish(block(g,cloth,0,.55,2.5,.9,1.1,.09),'cloth');
+      if(i%3===0)lantern(g,.71,1.89,2.54,0xffc783,.65);
     } else {
       const bird = solid(
         g,
@@ -108,13 +114,13 @@ export function valley(group, w, world, q) {
         ).rotation.z = sign * 1.35;
     }
   }
-  if (city) {
+  if (city && floodState.channel) {
     const flood = spot(13, -80);
     const water = block(
       flood,
       0x24778a,
       0,
-      q.choices[13] === 2 ? -1 : 0.19,
+      0.19,
       0,
       12,
       0.08,
@@ -122,6 +128,8 @@ export function valley(group, w, world, q) {
     );
     water.material.transparent = true;
     water.material.opacity = 0.66;
+    water.material.depthWrite = false;
+    water.material.roughness = .31;
   }
   if (q.choices[23] === 0) {
     const hall = spot(23, -111);

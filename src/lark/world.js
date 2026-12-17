@@ -1,10 +1,11 @@
+import {bridgeOffsets} from "../lark-scale.js";
 import {createFactoryService} from '../../../NexusEngine/src/core-domains/factory/services.js'
 import {kit} from './home.js'
 import {createSeededRandom} from '../../../NexusFactory-Kits/src/foundation/random.js'
 const recipe=LARK_SOURCE
 const quay={id:'quay',version:'1',inputs:{home:'object'},outputs:{world:'object'},execute({home}){
  const seed=home.seed,r=createSeededRandom(seed+'/quay'),blocks=[]
- const bridges=[41,-64,-169,-295]
+ const bridges=[...bridgeOffsets]
  for(const s of [-1,1])for(let j=-10;j<=22;j++)for(let k=0;k<10;k++){
  const x=s*(30+22*k+2*r()),z=20-j*21
  if(!k&&(bridges.includes(z)||(s<0&&j>=0&&j<=3)))continue

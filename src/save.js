@@ -1,3 +1,4 @@
+import { LARK_SCALE, flightCeiling } from "./lark-scale.js";
 import { checkHold } from "./hold.js";
 import { campaign } from "./threadwater.js";
 let narrative;
@@ -6,6 +7,7 @@ import { character, threshold, skills, awards } from "./progress.js";
 const version = "expedition/1";
 export function hydrate(source, legacy = false) {
   const s = restore(source);
+  if (s.planetScale !== undefined && s.planetScale !== LARK_SCALE) throw Error("Unsupported world scale");
   checkHold(s.hold,s);
   if(s.dawn!==undefined){
     const a=s.dawn;
@@ -112,7 +114,7 @@ export function hydrate(source, legacy = false) {
       f.body !== s.seed + "/S" + s.id + "/P1/R" + s.reality ||
       !Number.isFinite(f.alt) ||
       f.alt < 0 ||
-      f.alt > 70000 ||
+      f.alt > flightCeiling(s) ||
       !Number.isFinite(f.look)
     )
       throw Error("Invalid flight checkpoint");

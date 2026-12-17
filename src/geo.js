@@ -1,3 +1,5 @@
+import { LARK_RADIUS, cityOriginZ, cityRiverOffset, towpath, bridgeOffsets, bridgeHeight } from "./lark-scale.js";
+import { riverX } from "./lark-geography.js";
 import { Vector3, MathUtils } from "three";
 export const V = (...a) => new Vector3(...a),
   clamp = MathUtils.clamp;
@@ -41,9 +43,42 @@ export function noise(x, y, z, seed = 0) {
     k,
   );
 }
-export function globe(w) {
-  const R = 5200 + Math.round(w.radius * 2400),
-    seed = Math.imul(1 + w.id, 1429591);
+// Sample the same world-space surface on either side of a seam. Cube face,
+// triangle density and hidden skirts do not participate in the derivative.
+export function surfaceNormal(n, radius, height) {
+  const axis = Math.abs(n.y) > 0.9 ? V(0, 0, 1) : V(0, 1, 0);
+  const u = V().crossVectors(axis, n).normalize();
+  const v = V().crossVectors(n, u);
+  const sample = (tangent, sign) => {
+    const d = n.clone().addScaledVector(tangent, sign / radius).normalize();
+    return d.multiplyScalar(radius + height(d));
+  };
+  return sample(u, 1).sub(sample(u, -1))
+    .cross(sample(v, 1).sub(sample(v, -1))).normalize();
+}
+export function globe(w, { expanded = false, universe = "" } = {}) {
+  const compactR = 5200 + Math.round(w.radius * 2400);
+  const R = expanded ? LARK_RADIUS : compactR;
+  const seed = Math.imul(1 + w.id, 1429591);
+  let worldSeed = seed;
+  for(const ch of universe) worldSeed = Math.imul(worldSeed^ch.charCodeAt(0),16777619);
+  function cover(n, h) {
+    if (!expanded || w.suitability<=0 || h<1.8 || h>2500) return 0;
+    const a = (f,s=0)=>noise(n.x*f,n.y*f,n.z*f,worldSeed+s);
+    const global = smooth(clamp((a(17)*.63+a(53,9)*.37-.32)/.44,0,1));
+    if (n.y < .9999999) return global;
+    const x = n.x * R, z = n.z * R;
+    const cityZ = z - cityOriginZ, side = x-riverX(z)+cityRiverOffset(cityZ);
+    if (cityZ > -440 && cityZ < 250 && Math.abs(side)<270) return 0;
+    if (cityZ > -710 && cityZ < -408 && side>-88 && side< -12) {
+      const open=1-smooth(clamp((-cityZ-412)/300,0,1));
+      if (Math.abs(side-towpath(cityZ))<5) return 0;
+      return (.75-.66*open)*a(44000,73);
+    }
+    const mixIn = 1 - smooth(clamp((Math.hypot(x-240,z-70)-2000)/8500,0,1));
+    const local = clamp(.40 + .48*a(13200) + .12*a(112000,9),0,1);
+    return mix(global,local,mixIn);
+  }
   // Grade the actual marked pads and field stations, with a smooth shoulder.
   // Registration follows site selection so it never changes the seeded roster.
   let pads = [];
@@ -67,17 +102,47 @@ export function globe(w) {
     const peak =
       Math.pow(1 - Math.abs(N(14) * 1.9), 4) * Math.max(0, N(6) + 0.15);
     const h =
-      R *
+      compactR *
         (land +
           0.094 * peak +
           0.009 * N(40) +
           0.004 * N(99) +
           0.0018 * N(260)) +
       0.86 * N(830);
+    if (expanded) {
+      const X=n.x*R, Z=n.z*R;
+      const B = f=>noise(x*f,y*f,z*f,worldSeed) - .5;
+      const relief = 4700*(B(3)*1.15+B(7)*.65+B(18)*.22+.08)
+        + 2600*Math.pow(1-Math.abs(B(16)*1.86),5)*Math.max(0,B(6)+.16)
+        + 160*B(150) + 66*B(480);
+      if(n.y<.99999) return relief;
+      const localD=Math.hypot(X,Z), cityZ=Z-cityOriginZ;
+      const citySide=X-riverX(Z)+cityRiverOffset(cityZ);
+      const zWindow=smooth(clamp((cityZ+560)/150,0,1))*smooth(clamp((330-cityZ)/80,0,1));
+      const apron=zWindow*(1-smooth(clamp((Math.abs(citySide)-245)/80,0,1)));
+      const channelWidth=mix(7.5,18,zWindow);
+      const valley = 12 + Math.max(0,localD-55)*(.08+.12*(noise(X/99,1,Z/99,seed)-.5))
+        + Math.min(1,localD/90)*(5*(noise(X/47,1,Z/47,seed)-.5)+1.3*(noise(X/16,1,Z/16,seed)-.5));
+      const rolling = 24 + 55*(noise(X/300,2,Z/300,worldSeed)-.5)
+        + 32*(noise(X/1120,5,Z/1120,worldSeed)-.5)
+        + 65*Math.min(2,localD/1600);
+      const hill = mix(valley,Math.max(11,rolling),smooth(clamp((localD-200)/450,0,1)));
+      const bank = mix(hill,1.31,apron);
+      const dRiver=Math.abs(X-riverX(Z));
+      const carved=w.water>.18 ? mix(-3,bank,smooth(clamp((dRiver-channelWidth)/(62-56*zWindow),0,1))) : bank;
+      const siteBlend = 1-smooth(clamp((localD-165)/140,0,1));
+      const compactN = V(X/compactR,1,Z/compactR).normalize();
+      const cn=f=>noise(compactN.x*f,compactN.y*f,compactN.z*f,seed)-.5;
+      const cd=Math.hypot(compactN.x,compactN.z)*compactR;
+      const cv=12+Math.max(0,cd-55)*(.08+.12*cn(74))+Math.min(1,cd/90)*(5*cn(155)+1.3*cn(450));
+      const original=w.water>.18?mix(-3,cv,smooth(clamp((Math.abs(compactN.x*compactR-riverX(compactN.z*compactR))-6)/62,0,1))):cv;
+      const foothill = mix(mix(carved,original,siteBlend), relief, smooth(clamp((localD-4400)/23000,0,1)));
+      return foothill;
+    }
     // Flat survey apron surrounded by a valley and a continuous winding channel.
     if (y < 0.95) return h;
     const d = Math.hypot(x, z) * R;
-    const river = Math.abs(x * R - 118 - 29 * Math.sin((z * R) / 100));
+    const river = Math.abs(x * R - riverX(z * R));
     const valley =
       12 +
       Math.max(0, d - 55) * (0.08 + 0.12 * N(74)) +
@@ -88,7 +153,14 @@ export function globe(w) {
         : valley;
     return mix(carved, h, smooth(clamp((d - 260) / 860, 0, 1)));
   }
-  const ground = (n) => Math.max(0, elevation(n));
+  const ground = (n) => {
+    const h=Math.max(0,elevation(n));
+    if(!expanded || n.y < .9999999) return h;
+    const z=n.z*R, x=n.x*R-riverX(z);
+    if(Math.abs(x)<18.5 && bridgeOffsets.some(b=>Math.abs(z-cityOriginZ-b)<2.65))
+      return Math.max(h,bridgeHeight(x));
+    return h;
+  };
   const pos = (n, h = 0) => n.clone().multiplyScalar(R + ground(n) + h);
   const site = (x, z) => V(x, R, z).normalize();
   function safe(n) {
@@ -109,7 +181,7 @@ export function globe(w) {
     }
     return "";
   }
-  return { R, seed, elevation, ground, pos, site, safe, grade };
+  return { R, seed:expanded?worldSeed:seed, expanded, cover, elevation, ground, pos, site, safe, grade };
 }
 // Parallel transport through the poles without a longitude discontinuity.
 export function advance(n, forward, x, z, radius) {

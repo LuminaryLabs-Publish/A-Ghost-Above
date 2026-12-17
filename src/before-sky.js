@@ -1,5 +1,9 @@
+import { atmosphere, looks } from "./visual-language.js";
 import * as T from 'three';
 import {createSeededRandom} from 'kits/foundation/random.js';
+
+import { threadwater, projectLandmark } from './lark-geography.js';
+import { hillTram, meridianOptics, bendBeacon } from './lark/industrial.js';
 
 // Keep the ridge, water and observatory foundation fixed across the crossing.
 const beats=[
@@ -32,12 +36,17 @@ export function beforeSky(s,renderer,model,{save,note,chime,board}){
    obj.scale.set(w,h,d);obj.position.set(x,y,z);parent.add(obj);return obj;
  }
  const lamp=(p,x,y,z,r)=>part(p,0xffdb91,x,y,z,r,r,r,ball,true);
- scene.background=new T.Color(0xfad1a6);
- scene.fog=new T.FogExp2(0xf3c7ac,.013);
- const sun=new T.DirectionalLight(0xffdda3,2.7);sun.position.set(-10,12,-18);
- scene.add(sun,new T.HemisphereLight(0xffedd7,0x687580,1.85));
+ const grade=looks.meridian, dome=atmosphere(330,grade);
+ scene.background=new T.Color(grade.horizon);
+ scene.fog=new T.FogExp2(grade.horizon,.0105);
+ scene.add(dome.dome);
+ const sun=new T.DirectionalLight(grade.key,2.65);sun.position.set(-10,12,-18);
+ const skyUp=new T.Vector3(0,1,0), skyRay=new T.Vector3(-.32,.17,-1);
+ scene.add(sun,new T.HemisphereLight(grade.fill,grade.ground,1.55));
  part(scene,0x486453,0,-.35,0,160,.68,170);
- part(scene,0x468797,20,.01,-12,15,.025,140);
+ const [river,bend]=projectLandmark(threadwater.hill,threadwater.sight);
+ for(let z=-86;z<=58;z+=6){const off=Math.sin((z-bend)/25)*4;part(scene,0x468797,river+off,.012,z,15,.025,6.1).rotation.y=.15*Math.cos((z-bend)/25);}
+ bendBeacon(scene,threadwater.hill);
  for(let i=0;i<26;i++){
    let h=12+random()*35;
    part(scene,0x485769,-112+i*9,h*.29,-81-random()*20,17,h,19,peak);
@@ -54,10 +63,7 @@ export function beforeSky(s,renderer,model,{save,note,chime,board}){
  }
  part(city,0x987c65,0,0,-14,6,.08,48);
  for(const x of [-.72,.72])part(city,slate,x,.055,-9,.068,.04,29);
- const tram=group(city);
- part(tram,0x8d3631,0,.65,0,2,1.2,3);
- part(tram,0xefd591,0,1.63,0,1.92,.84,2.89,cube,true);
- part(tram,slate,0,2.16,0,2.25,.19,3.25);
+ const tram=hillTram(city,0,0,-7);
  for(let i=0;i<14;i++){
    const person=group(i===0?city:crowd);
    person.userData.iona=i===0;
@@ -86,9 +92,7 @@ export function beforeSky(s,renderer,model,{save,note,chime,board}){
  part(city,0xffdda3,-4,10,-17.44,1,1,.06,ball,true);
  const hand=part(city,slate,-4,10,-17.36,.08,1.63,.05);
  scope.position.set(0,0,-18);
- part(scope,wood,0,.71,0,.2,1.4,.2);
- const tube=part(scope,brass,0,1.54,0,.27,.27,2);tube.rotation.x=.28;
- part(scope,slate,0,1.27,.99,.14,.14,.09,ball);
+ const optics=meridianOptics(scope);
  lamp(scope,.35,1,0,.08);
  for(let i=0;i<105;i++){
    let x=(i%2?1:-1)*(2.7+random()*32),z=5-random()*64,h=3+random()*12;
@@ -154,6 +158,7 @@ export function beforeSky(s,renderer,model,{save,note,chime,board}){
    city.children.find(g=>g.userData.iona)?.position.set(-1.1,0,i<2?-2:-17);
    crowd.children.forEach((p,j)=>p.position.z=-12+10*sin(t*.22+j));
    hand.rotation.z=i>=5?0:-t;
+   optics.tube.rotation.y=i>=4?-.32:.12;optics.focus.position.z=i>=5?.23:0;
    twin.visible=i>=5&&i<=6;twin.position.x=-18+Math.min(17,age*7);
    hull.visible=i>=5;hull.position.set(0,i<7?7:2,i<7?-40:-35);
    hatch.position.y=i===11?1.5+Math.min(3,age*2):1.5;
@@ -166,6 +171,7 @@ export function beforeSky(s,renderer,model,{save,note,chime,board}){
    eye.position.set(state.x,1.6,state.z);
    eye.rotation.set(state.pitch,state.yaw,0,'YXZ');
    eye.aspect=innerWidth/innerHeight;eye.fov=i===4?36:65;eye.updateProjectionMatrix();
+   dome.update(eye.position,skyUp,skyRay,t);
    renderer.render(scene,xr?head:eye);
  }
  return {step,narrate,choices:()=>false,cycleChoice(){},suspend(){pressed=true},

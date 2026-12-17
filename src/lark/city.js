@@ -1,25 +1,11 @@
+import {crossingParts,corridorParts} from "./corridor.js";
+import { atmosphere, looks } from '../visual-language.js';
 import * as T from 'three'
 import {createSeededRandom as rng} from '../../../NexusFactory-Kits/src/foundation/random.js'
-export function paint(w,h,draw){
- const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h)
- const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t
-}
-export function facade(r){
- return paint(256,512,c=>{
- c.fillStyle='#b19a83';c.fillRect(0,0,256,512)
- for(let y=0;y<512;y+=4)for(let x=-8;x<256;x+=12){
- c.fillStyle='rgba(70,29,14,'+r()*.22+')';c.fillRect(x+y%8,y,11,3)}
- for(let k=0;k<8;k++){
- let y=k*64;c.fillStyle='#493939';c.fillRect(0,y,256,6);c.fillStyle='#d9c3aa';c.fillRect(0,y,256,2)
- for(let j=0;j<5;j++){
- let x=13+j*49;c.fillStyle='#70564a';c.fillRect(x-4,y+11,34,47)
- c.fillStyle='#e4d2b6';c.fillRect(x-2,y+10,30,43)
- c.fillStyle=r()<.32?'#ffce75':'#293542';c.fillRect(x,y+13,26,40)
- c.fillStyle='#544338';c.fillRect(x+12,y+13,2,40);c.fillRect(x,y+24,26,2)
- c.fillStyle='#e1c6a8';c.fillRect(x-4,y+53,34,3)
- }}
- })
-}
+import { threadwater } from '../lark-geography.js';
+import { bendBeacon } from './industrial.js';
+import { paint, facade } from './facade.js';
+export { paint,facade } from './facade.js';
 export function city({seed,blocks,bridges,trees}){
  const r=rng(seed+'/meridian'),scene=new T.Scene(),camera=new T.PerspectiveCamera(54,16/9,.15,1350)
  const batches=new Map(),cube=new T.BoxGeometry(),sphere=new T.SphereGeometry(1,12,8),round=new T.CylinderGeometry(1,1,1,10),cone=new T.CylinderGeometry(.06,1,1,12),roof=new T.CylinderGeometry(.6,1,1,4)
@@ -33,6 +19,7 @@ export function city({seed,blocks,bridges,trees}){
  batches.get(id).parts.push([ob.matrix.clone(),new T.Color(col)])
  }
  const box=(...a)=>place(cube,...a),cyl=(...a)=>place(round,...a),orb=(...a)=>place(sphere,...a)
+ const post=new T.CylinderGeometry(.26,.42,1,10)
  const slate=0x344250,brass=0xc88443,stone=0xba9881,night=0x263643,copper=0x387370
  function tower(x,z,y,size,clock=false){
  const w=size
@@ -64,16 +51,16 @@ export function city({seed,blocks,bridges,trees}){
  if(r()<.6){let H=3+r()*8;cyl(x+w*.25,h+H*.5+1,z,.65,H,.65,0x80443b);cyl(x+w*.25,h+H+1,z,.86,.56,.86,night)}
  }
  }
- function bridge(z){
- for(let j=-18;j<18;j++){
- const x=j+.5,y=1.31+2.5*(1-(x/18)**2),a=Math.atan(-5*x/324)
- box(x,y-.28,z,1.06,.56,6,stone,plain,a)
- for(let s of [-1,1]){
- box(x,y+.96,z+2.9*s,1.065,.09,.09,brass,plain,a)
- box(x,y+.47,z+2.9*s,.08,1,.08,night)
- if(j%6===0){cyl(x,y+1.6,z+s*2.9,.073,3.2,.073,night);orb(x,y+3.3,z+s*2.9,.22,.34,.22,0xffdb8a,lit)}
- }}
- for(let x of [-13,-6,6,13])box(x,1.14,z,1.3,2.28,5.7,slate)
+ const fringe=rng(seed+'/meridian/fringe');
+ const put=(tag,x,y,z,w,h,d,c,a=0)=>place(({box:cube,post:round,lamp:sphere,roof})[tag],x,y,z,w,h,d,c,tag==='lamp'?lit:plain,a);
+ function bridge(z){crossingParts(z,put)}
+ corridorParts(seed,put,()=>1.31);
+ for(let z=-433;z>=-735;z-=16){
+   for(const x of [-90,-48,26,72]){
+     const h=3+13*fringe();
+     box(x,0,z,41,2.55,17,0x576c57);
+     if(z<-490 && fringe()>.38){cyl(x,1.31+h*.3,z,.17,h*.6,.17,0x765847);place(cone,x,1.31+h*.68,z,.24*h,h,.24*h,0x385b4d);}
+   }
  }
  for(const {x,z,w,d,h,hero} of blocks)building(x,z,w,d,h,hero)
  const pave=new T.MeshLambertMaterial({map:paint(256,256,c=>{
@@ -88,13 +75,25 @@ export function city({seed,blocks,bridges,trees}){
  if(bridges.some(b=>Math.abs(j-b)<4))continue
  box(s*18,1.78,j,.1,.95,.085,night)
  box(s*18,2.24,j,.12,.09,2.02,brass)
- if(j%14===0){cyl(s*18,3.4,j,.083,4.3,.083,night);orb(s*18,5.6,j,.25,.42,.25,0xffe1a4,lit)}
+ box(s*18.19,1.19,j,.29,.12,2.005,slate)
+ box(s*18.35,1.308,j,.059,.007,2.00,0x887d67,lit)
+ if(j%14===0){
+  place(post,s*18,1.63,j,.68,.62,.68,night);
+  cyl(s*18,3.4,j,.083,4.3,.083,night);
+  for(const z of [-.123,.123])box(s*18,5.52,j+z,.074,.61,.044,slate)
+  cyl(s*18,5.94,j,.32,.092,.32,brass)
+  orb(s*18,5.6,j,.21,.32,.21,0xffdb98,lit)
+ }
  }}
  for(const z of bridges)bridge(z)
   for(const [x,z] of trees){
  cyl(x,3.15,z,.19,3.7,.19,0x654237)
  cyl(x,1.48,z,.74,.34,.74,stone)
- for(let i=0;i<5;i++)orb(x+Math.sin(i*2.4),5.45+i*.39,z+Math.cos(i*2.4),1.35,1.66,1.35,[0x60733d,0x758146,0x858340,0x365640,0x988744][i])
+ cyl(x,1.641,z,.81,.11,.81,slate)
+ for(let i=0;i<9;i++){
+  const angle=i*2.4, spread=i<4?.83:1.15, size=i<4?1.22:.82;
+  orb(x+Math.sin(angle)*spread,5.21+i*.22,z+Math.cos(angle)*spread,size,1.17,size,[0x60733d,0x758146,0x858340,0x365640,0x988744][i%5])
+ }
  }
  for(let i=0;i<60;i++){let a=i*.105;place(cone,Math.cos(a)*551,-5,Math.sin(a)*551,75+r()*135,180+r()*327,110,0x5b6679)}
  for(let i=0;i<17;i++){
@@ -103,20 +102,15 @@ export function city({seed,blocks,bridges,trees}){
  }
  for(const {geo,m,parts} of batches.values()){const batch=new T.InstancedMesh(geo,m,parts.length)
  parts.forEach(([mat,col],i)=>{batch.setMatrixAt(i,mat);batch.setColorAt(i,col)});batch.computeBoundingSphere();scene.add(batch)}
- const sky=new T.Mesh(new T.SphereGeometry(1050,48,32),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 v;
- void main(){vec3 d=normalize(v);float s=length(d-normalize(vec3(-.32,.17,-1.)));
- vec3 c=mix(vec3(1.,.58,.31),vec3(.08,.25,.41),smoothstep(.015,.59,d.y));
- c+=vec3(1.,.65,.23)*exp(-s*6.)+vec3(1.)*(1.-smoothstep(.037,.04,s));
- gl_FragColor=vec4(c,1.);
- #include <colorspace_fragment>
- }`}))
- scene.add(sky)
- scene.fog=new T.FogExp2(0xe7ae89,.008)
- const sun=new T.DirectionalLight(0xffce91,2.35);sun.position.set(-5,4,-3);scene.add(sun,new T.HemisphereLight(0xffede0,0x938199,1.07))
+ const grade=looks.meridian, dome=atmosphere(1050,grade), sky=dome.dome;
+ scene.add(sky);
+ scene.fog=new T.FogExp2(grade.horizon,grade.density);
+ const sun=new T.DirectionalLight(grade.key,2.55);sun.position.set(-5,4,-3);scene.add(sun,new T.HemisphereLight(grade.fill,grade.ground,1.12));
+ const up=new T.Vector3(0,1,0),ray=new T.Vector3(-.32,.17,-1);
  const water=new T.Mesh(new T.PlaneGeometry(47,900),new T.MeshBasicMaterial({map:paint(512,2048,(c,w,h)=>{
  const g=c.createLinearGradient(0,0,w,0);['#293747','#58818c','#f4b576','#789096','#273d4d'].forEach((v,i)=>g.addColorStop(i/4,v));c.fillStyle=g;c.fillRect(0,0,w,h)
  for(let j=0;j<30000;j++){c.fillStyle=r()<.5?'#17354845':'#fff0ac4f';c.fillRect(r()*w,r()*h,1+r()*19,.3+r()*1.2)}
- })}));water.rotation.x=-Math.PI/2;water.position.z=-92;scene.add(water)
+ })}));water.rotation.x=-Math.PI/2;water.position.z=-92;scene.add(water);bendBeacon(scene,threadwater.quay)
  const fleet=[]
  function dirigible(x,y,z,scale){
  const g=new T.Group();scene.add(g)
@@ -129,7 +123,7 @@ export function city({seed,blocks,bridges,trees}){
  g.scale.setScalar(scale);fleet.push({x,y,z,g})
  }
  dirigible(-42,53,-61,1.1);dirigible(56,78,-225,1.8);dirigible(-75,97,-330,1.6)
- function animate(t){t=75*Math.sin(t*.012);for(let a of fleet)a.g.position.set(a.x+t*.85,a.y+Math.sin(t*.32),a.z)}
+ function animate(t){dome.update(camera.position,up,ray,t); t=75*Math.sin(t*.012);for(let a of fleet)a.g.position.set(a.x+t*.85,a.y+Math.sin(t*.32),a.z)}
  function fly(t){
  animate(t)
  const ease=u=>.5-.5*Math.cos(Math.PI*Math.min(1,Math.max(0,u)))

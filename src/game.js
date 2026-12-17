@@ -1,12 +1,18 @@
+import { flightCeiling, planetFlight, orbitAltitude, orbitRate, cityOriginZ } from './lark-scale.js';
+import { produce as produceQuay } from './lark/world.js';
+import { flightCorridor } from './lark/corridor.js';
 import {beforeSky} from './before-sky.js';
 import {neighborhood} from './lark/visit.js';
 import { awakening } from "./awakening.js";
 import { immersive } from "./immersive.js";
 import { pilotStation } from "./station.js";
 import { localStudy } from "./outings.js";
+import { atmosphere as skydome, looks, worldLook } from "./visual-language.js";
 import { valley } from "./valley.js";
 import { company } from "./company.js";
-import { panel, destinationOf, story } from "./journey.js";
+import { commitBeat, panel, destinationOf, story } from "./journey.js";
+import { threadwater, threadwaterLock } from "./lark-geography.js";
+import { bellPattern, sailState, sheetKey, skiffStory } from "./threadwater-skiff.js";
 import { instruments } from "./instruments.js";
 import * as T from "three";
 import { catalog, resolve, expedition, history } from "kits/continuum.js";
@@ -78,6 +84,28 @@ function chime() {
     amp.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.45);
     osc.start();
     osc.stop(audio.currentTime + 0.5);
+  } catch {}
+}
+function threadwaterBell(volume, pan = 0) {
+  if (settings.sound !== "On" || !window.AudioContext) return;
+  try {
+    audio ??= new AudioContext();
+    if (audio.state !== "running") audio.resume().catch(() => {});
+    const direction = audio.createStereoPanner();
+    direction.pan.value = clamp(pan, -1, 1);
+    direction.connect(audio.destination);
+    const t = audio.currentTime;
+    for (const gap of bellPattern) {
+      for (const [pitch, strength] of [[392, 1], [1046, .22]]) {
+        const tone = audio.createOscillator(), amp = audio.createGain();
+        tone.frequency.value = pitch;
+        tone.connect(amp); amp.connect(direction);
+        amp.gain.setValueAtTime(volume * strength, t + gap);
+        amp.gain.exponentialRampToValueAtTime(.0001, t + gap + .41);
+        tone.start(t + gap); tone.stop(t + gap + .42);
+      }
+    }
+    setTimeout(() => direction.disconnect(), 1500);
   } catch {}
 }
 const renderer = new T.WebGLRenderer({
@@ -176,6 +204,9 @@ const sky = new T.Points(
 sky.frustumCulled = false;
 sky.renderOrder = -2;
 scene.add(sky);
+const horizon = skydome(50000, looks.local);
+scene.add(horizon.dome);
+const tint = new T.Color();
 const moon = solid(scene, new T.IcosahedronGeometry(1340, 3), 0xb4c6d8);
 const skyLight = solid(
   scene,
@@ -222,6 +253,7 @@ let chart = false,
   zoom = 1,
   route = null,
   drag = null;
+const ascentGoal = () => world.expanded&&s.dawn?.step===13 ? 16000 : orbitAltitude(world);
 const dist = (a, b) => Math.acos(clamp(a.dot(b), -1, 1)) * world.R;
 const record = () => s.logs[w.key],
   done = () => record()?.stage === 2;
@@ -266,6 +298,7 @@ window.addEventListener("pagehide", () => save());
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) save();
 });
+let larkDistrict=null;
 let scenery = null,
   actors = null;
 function setDressing() {
@@ -316,7 +349,7 @@ async function enter(id, r, first = false, crossing = false) {
   }
   s.id = target = id;
   s.reality = r;
-  world = globe(w);
+  world = globe(w,{expanded:planetFlight(s),universe:s.seed});
   populate(world, w, s.profile);
   const { R } = world;
   if (terrain) terrain.close();
@@ -325,8 +358,18 @@ async function enter(id, r, first = false, crossing = false) {
   scenery = null;
   outpost = null;
   terrain = landscape(planet, world, w);
+  larkDistrict=null;
+  if(world.expanded && r===0){
+    const {outputs:{world:quay}}=await produceQuay(s.seed);
+    larkDistrict=flightCorridor(world,quay.blocks);
+    planet.add(larkDistrict);
+  }
   water = solid(planet, new T.SphereGeometry(R, 256, 160), 0x11668a);
-  water.material.roughness = 0.32;
+  if (s.journey) {
+    const color = id===2713?[0x286978,0x3a6774,0x39728a][r]:id===2714?0x315676:0x366c89;
+    water.material.color.setHex(color);
+  }
+  water.material.roughness = 0.34;
   water.material.flatShading = false;
   water.material.emissive.setHex(0x03121d);
   const ripples = new Uint8Array(256 * 256 * 4);
@@ -371,7 +414,7 @@ async function enter(id, r, first = false, crossing = false) {
       ctx.fill();
     }
   }
-  cloud = solid(planet, new T.SphereGeometry(R + 615, 96, 60), 0xffffff);
+  cloud = solid(planet, new T.SphereGeometry(R + (world.expanded?32000:615), 96, 60), 0xffffff);
   Object.assign(cloud.material, {
     map: new T.CanvasTexture(data),
     transparent: true,
@@ -381,7 +424,7 @@ async function enter(id, r, first = false, crossing = false) {
   });
   air = solid(
     planet,
-    new T.SphereGeometry(R + 500, 80, 48),
+    new T.SphereGeometry(R + (world.expanded?58000:500), 80, 48),
     0x539ae4,
     0,
     0,
@@ -414,7 +457,7 @@ async function enter(id, r, first = false, crossing = false) {
   n = V(0, 1, 0);
   f = V(0, 0, -1);
   park = null;
-  alt = 2.12 * R;
+  alt = orbitAltitude(world);
   motion = [0, 0, 0];
   roll = 0;
   route = null;
@@ -433,7 +476,7 @@ async function enter(id, r, first = false, crossing = false) {
         (v.status !== "flight" && !q) ||
         !Number.isFinite(v.alt) ||
         v.alt < 0 ||
-        v.alt > 70000 ||
+        v.alt > flightCeiling(s) ||
         !Number.isFinite(v.look)
       )
         throw Error();
@@ -442,16 +485,16 @@ async function enter(id, r, first = false, crossing = false) {
       status = v.status;
       park = q;
       alt = v.alt;
-      look = clamp(v.look, -1.56, 1.56);
+      look = clamp(v.look, world.expanded?-Math.PI/2+1e-10:-1.56, 1.56);
       if (
         v.motion?.length === 3 &&
         Array.isArray(v.motion) &&
-        v.motion.every((i) => Number.isFinite(i) && Math.abs(i) < 20000)
+        v.motion.every((i) => Number.isFinite(i) && Math.abs(i) < (world.expanded ? 1300000 : 20000))
       )
         motion = v.motion.slice();
       roll = Number.isFinite(v.roll) ? v.roll : 0;
       velocity = Number.isFinite(v.velocity)
-        ? clamp(v.velocity, -7000, 7000)
+        ? clamp(v.velocity, world.expanded?-620000:-7000, world.expanded?620000:7000)
         : 0;
       bounce = Number.isFinite(v.bounce) ? clamp(v.bounce, 0, 80) : 0;
       if (
@@ -682,11 +725,20 @@ function trip() {
 function destination() {
   return world.districts.find((d) => d.key === s.profile.routes[w.key]);
 }
+function pinnedCourse() {
+  const key = s.profile.routes[w.key];
+  return !!destination() || (key === "ship" && !!park);
+}
+function bearingTo(goal) {
+  const angle = Math.atan2(goal.dot(V().crossVectors(f, n)), goal.dot(f)) * 180 / Math.PI;
+  return Math.abs(angle) < 2 ? "Ahead" :
+    (angle < 0 ? "Left " : "Right ") + Math.round(Math.abs(angle)) + "°";
+}
 function course() {
   const d = destination();
   if (d) return s.profile.contracts[d.key] === 1 ? d.field : d.point;
   if (s.profile.routes[w.key] === "ship" && park) return park.n;
-  return mission().site || signal;
+  return mark() || mission().site || signal;
 }
 function locations() {
   keys.clear();
@@ -714,7 +766,7 @@ function locations() {
     };
     el.append(b);
   }
-  pin("Campaign", "", mission().site || signal);
+  pin("Campaign", "", mark() || mission().site || signal);
   if (park) pin("Parked ship", "ship", park.n);
   for (const d of world.districts)
     pin(
@@ -833,7 +885,8 @@ const kit = instruments(scene, cam, station);
 // Physical controls, keys, touch and the optional flight log all resolve to
 // available actions from the current scene. No clone of the flight simulation.
 const use=$('use'), controls=$('controls'), deck=$('deck');
-let focus=null, eTap=null;
+let focus=null, eTap=null, readingSail=false;
+let lastBellState, lastBellCycle=-1;
 if(matchMedia('(pointer:coarse)').matches)use.querySelector('kbd').textContent='Use';
 const actionByName = pattern=>Array.from($('actions').querySelectorAll('button')).find(b=>pattern.test(b.textContent));
 const activeUI=()=>running&&!opening&&!paused&&!document.querySelector('dialog[open]');
@@ -880,7 +933,7 @@ function currentAction(){
   if(route||chart)return task('chart',chart?'Star chart':'Flight controls',()=>drawer(true));
   const dest=s.journey?beat():null;
   if(kit.active){
-    if(dest?.b.zone==='scope'&&kit.lock?.site)return task('story',dest.b.site,openJourney);
+    if(dest?.b.zone==='scope'&&storySight())return task('story',dest.b.site,openJourney);
     return kit.lock?from('scope',/^Pin sighting$/):from('scope',/^Lower scope$/);
   }
   if(dest?.b.zone==='cabin' && !requirement(dest))return task('story',dest.b.site,openJourney);
@@ -907,6 +960,25 @@ function currentAction(){
   }
   if(station.inspecting)return task('chart','Return to pilot view',inspect);
   if(status==='foot'){
+    const skiff = actors?.userData.skiff;
+    if (skiff && skiffStory(dest?.b) && !requirement(dest) &&
+        dist(n, skiff.center) <= skiff.recipe.reach) {
+      const sheet = sailState(skiff.recipe, s.elapsed, s.profile.memory[sheetKey]);
+      if (sheet.action === "raise") return task("story", "Haul up the wet sail", () => {
+        s.profile.memory[sheetKey] = s.elapsed;
+        save();
+      });
+      if (sheet.action === "read") return task("story", "Read the flood marks in the sail", async () => {
+        if (readingSail) return;
+        readingSail = true;
+        try {
+          await commitBeat(journeyAPI, dest, 0);
+          note(dest.b.options[0].result);
+        } catch (error) { note(error.message); }
+        finally { readingSail = false; }
+      });
+      return null; // Visible cloth, not a progress bar, shows drying.
+    }
     if(dest&&!requirement(dest))return task('story',dest.b.site,openJourney);
     const localAction=from('story',/^Record echo$|^Reconcile timelines$|^Return to Rain$|^Report findings$|^Meet surveyor$/);
     if(localAction)return localAction;
@@ -978,17 +1050,18 @@ function mark() {
     (dest.reality !== null && dest.reality !== s.reality)
   )
     return null;
-  return world.site(...dest.site);
+  return world.site(...(skiffStory(dest.b) && status === "flight" ? threadwater.landing : dest.site));
 }
 const siteNames = ["Rain", "Bellweather", "Salt"];
+function storySight() { return kit.active && threadwaterLock(kit.lock, world); }
 function requirement(dest) {
   if (chart || route) return "Complete the current flight first.";
   if (s.id !== dest.system)
     return "Set a course for S" + (dest.system + 1) + " from orbit.";
   if (dest.reality !== null && s.reality !== dest.reality)
     return "Return to orbit and shift to " + siteNames[dest.reality] + ".";
-  if (dest.b.zone === "scope" && (!kit.active || !kit.lock?.site))
-    return "Raise the CosmoScope and point at Lark.";
+  if (dest.b.zone === "scope" && !storySight())
+    return "Look for the three arches at Threadwater’s bend.";
   if (
     dest.orbit &&
     s.journey.choices.length === story.data.beats.length &&
@@ -1003,7 +1076,7 @@ function requirement(dest) {
         : "";
   if (status !== "foot") return "Descend, land and leave the cockpit.";
   const d = dist(n, mark());
-  return d > 6 ? "Walk to the brass ring · " + meters(d) : "";
+  return d > 6 ? "Walk to " + dest.b.site + " · " + meters(d) : "";
 }
 function assist(dest) {
   if (route || chart) return;
@@ -1031,7 +1104,10 @@ function assist(dest) {
     return;
   }
   if (dest.b.zone === "scope") {
-    look = -1.55;
+    const ray = world.pos(world.site(...threadwater.sight)).sub(world.pos(n, alt + 2.6)).normalize();
+    look = clamp(Math.asin(ray.dot(n)), -Math.PI/2+1e-10, 1.56);
+    const horizontal = ray.clone().projectOnPlane(n);
+    if (horizontal.lengthSq() > 1e-12) f.copy(horizontal.normalize());
     kit.lens(true);
     hud();
     return;
@@ -1039,7 +1115,7 @@ function assist(dest) {
   const p = mark();
   if (p) {
     if (status === "foot") face(p);
-    else note("Land near the survey beacon and exit");
+    else note("Land near " + dest.b.site + " and exit");
   }
 }
 async function thresholdCross(r) {
@@ -1081,7 +1157,7 @@ function aftermath() {
   const dest = destinationOf(i);
   return { ...dest, b: { ...dest.b, title: story.data.aftermath[s.law][0] } };
 }
-const openJourney = panel({
+const journeyAPI = {
   aftermath,
   stage(dest) {
     if (status !== "foot" || !dest?.site || requirement(dest)) return;
@@ -1111,10 +1187,10 @@ const openJourney = panel({
   requirement,
   save,
   async apply(i, j) {
-    chime();
+    if (i === 4) threadwaterBell(.08);
+    else chime();
     if (i === 4) {
-      s.pin = kit.lock;
-      kit.lens(false);
+      kit.lens(false); // story.choices persists Threadwater; do not overwrite the survey pin.
     }
     if (i === 10 && !(await thresholdCross(1)))
       throw Error("Move to clear ground and retry.");
@@ -1130,7 +1206,8 @@ const openJourney = panel({
     else if (status === "foot") setDressing();
     hud();
   },
-});
+};
+const openJourney = panel(journeyAPI);
 function optics() {
   station.sit();focus=null;
   kit.lens(!kit.active);
@@ -1271,7 +1348,7 @@ function hud() {
     else if (alt > 55 && s.law !== 3)
       a("Descend to surface", () => guide("down"));
     else if (s.law !== 3) a("Land here", land);
-    if (!auto && alt < world.R * 2) a("Ascend to orbit", () => guide("orbit"));
+    if (!auto && alt < orbitAltitude(world)) a("Ascend to orbit", () => guide("orbit"));
     if (
       alt >= Math.max(500, 1000 - s.profile.skills.Reality * 100) &&
       alt < 1000
@@ -1369,7 +1446,7 @@ function ui() {
     alt >= 1000,
     alt >= Math.max(500, 1000 - s.profile.skills.Reality * 100),
     alt > 55,
-    alt < world.R * 2,
+    alt < orbitAltitude(world),
     near < 8,
     mission().distance <= reach(),
     local()?.key,
@@ -1395,7 +1472,7 @@ function ui() {
           : "ON FOOT"
         : !flying
           ? "LANDED"
-          : alt > 1400
+          : alt > (world.expanded?80000:1400)
             ? "IN SPACE"
             : alt > 180
               ? "ATMOSPHERE"
@@ -1466,9 +1543,7 @@ function ui() {
   if (!chart && !route) {
     const goal = course(),
       dest = destination(),
-      bearing =
-        (Math.atan2(goal.dot(V().crossVectors(f, n)), goal.dot(f)) * 180) /
-        Math.PI;
+      bearing = bearingTo(goal);
     if (dest || goal === park?.n)
       $("objective").textContent =
         (dest ? dest.name : "Parked ship") + " · " + meters(dist(n, goal));
@@ -1484,13 +1559,7 @@ function ui() {
     if (dest && s.profile.contracts[dest.key] === 3)
       $("objective").textContent =
         "Return to " + dest.name + " · " + meters(dist(n, dest.point));
-    $("objective").textContent +=
-      " · " +
-      (Math.abs(bearing) < 2
-        ? "Ahead"
-        : (bearing < 0 ? "Left " : "Right ") +
-          Math.round(Math.abs(bearing)) +
-          "°");
+    $("objective").textContent += " · " + bearing;
     $("stats").innerHTML +=
       "<br>" +
       ((Math.asin(n.y) * 180) / Math.PI).toFixed(3) +
@@ -1528,17 +1597,18 @@ function ui() {
     $("tip").textContent="Drag to look around · W/S walk · B return to seat";
   }
   $("cross").textContent = foot ? "·" : "";
-  const mark = $("mark");
-  mark.textContent = "";
-  if (!chart && !route && alt < 360) {
+  const marker = $("mark");
+  marker.textContent = "";
+  const storyMark = !chart && !route && !pinnedCourse() && mark();
+  if (!chart && !route && alt < (storyMark ? 1200 : 360)) {
     let base = course();
     let p = world.pos(base, done() ? 5 : 4);
 
     p.project(cam);
     if (p.z < 1 && p.z > 0 && Math.abs(p.x) < 0.96 && Math.abs(p.y) < 0.83) {
-      mark.textContent = "◇";
-      mark.style.left = 50 + p.x * 50 + "%";
-      mark.style.top = 50 - p.y * 50 + "%";
+      marker.textContent = storyMark ? "◇ " + beat().b.site : "◇";
+      marker.style.left = 50 + p.x * 50 + "%";
+      marker.style.top = 50 - p.y * 50 + "%";
     }
   }
 }
@@ -1725,7 +1795,7 @@ function recover() {
   save();
 }
 function swimming() {
-  return status === "foot" && world.elevation(n) < -0.6;
+  return status === "foot" && world.elevation(n) < -0.6 && (!world.expanded||world.ground(n)<.5);
 }
 function physics(dt) {
   if(station.cabin){ station.walk(dt,keys);return; }
@@ -1773,7 +1843,7 @@ function physics(dt) {
     );
     if (auto) {
       motion = [0, 0, 0];
-      const rate = Math.min(6800, 8 + alt * 1.02);
+      const rate = orbitRate(alt,world.expanded,true);
       const demand =
         auto === "land"
           ? -Math.min(19, 1.1 + alt * 0.78)
@@ -1790,7 +1860,7 @@ function physics(dt) {
       }
       if (
         (auto === "up" && alt > 25) ||
-        (auto === "orbit" && alt >= world.R * 2.12)
+        (auto === "orbit" && alt >= ascentGoal())
       ) {
         velocity = 0;
         manual();
@@ -1816,7 +1886,7 @@ function physics(dt) {
     if (settings.assist === "Stabilize") roll *= Math.exp(-dt * 2);
     if (held("KeyR")) roll = look = 0;
     const rate =
-      Math.min(4800, 18 + alt * 0.72) *
+      orbitRate(alt,world.expanded) *
       (boost ? 1.8 : 1) *
       (1 +
         Math.min(
@@ -1906,7 +1976,7 @@ function physics(dt) {
           return;
         }
       }
-      alt = clamp(clearance, 2, 70000);
+      alt = clamp(clearance, 2, flightCeiling(s));
     }
     n = a;
     f = b;
@@ -1917,7 +1987,7 @@ function camera(dt=1/60) {
     base = world.pos(n, alt),
     foot = status === "foot";
   const downward = clamp(
-    Math.log(1 + alt / 45) / Math.log(1 + world.R / 45),
+    Math.log(1 + alt / 45) / Math.log(1 + orbitAltitude(world) / 90),
     0,
     1,
   );
@@ -1962,7 +2032,7 @@ function camera(dt=1/60) {
     aim,
     ship: skiff,
     catalog: c,
-    point: mark(),
+    point: kit.active && beat()?.b.zone === "scope" ? world.site(...threadwater.sight) : mark(),
     cabinOpen:
       !!s.journey && s.journey.choices.length < 4 && !kit.active && !foot,
     walk: keys.has("KeyW") || keys.has("KeyS"),
@@ -1974,9 +2044,14 @@ function camera(dt=1/60) {
     skiff.rotateX(pitch);
     skiff.rotateZ(-roll);
   }
-  const atmosphere = clamp(1 - alt / 2400, 0, 1),
+  const atmosphere = clamp(1 - alt / (world.expanded?52000:2400), 0, 1),
     t = s.elapsed;
   water.material.normalMap.offset.y = (t * 0.009) % 1;
+  if(world.expanded){
+    water.visible=false;
+    cloud.visible=alt>30000;
+    if(larkDistrict)larkDistrict.visible=alt<4500&&n.distanceTo(world.site(118,cityOriginZ))*world.R<5200;
+  }
   sun.position
     .set(-0.6, Math.cos(t / 440), Math.sin(t / 440) + 0.4)
     .normalize();
@@ -1987,26 +2062,32 @@ function camera(dt=1/60) {
     8200,
     Math.sin(t / 118) * 27800 - 11900,
   );
+  if(world.expanded){skyLight.position.add(cam.position);moon.position.add(cam.position);}
   if (s.tether) skiff.visible = false;
   sky.position.copy(cam.position);
+  sky.scale.setScalar(world.expanded?(world.R*2.04+alt+110000)/76000:1);
   sky.material.opacity = 1 - atmosphere * light;
   sky.visible = sky.material.opacity > 0.05;
   cloud.rotation.y = t * 0.006;
   cloud.material.opacity = 0.76 * clamp(Math.abs(alt - 604) / 160, 0.12, 1);
   air.material.uniforms.opacity.value = 1 - atmosphere;
-  air.visible = alt > 560;
-  ambient.intensity = 0.7 + light;
+  air.visible = alt > (world.expanded?76000:560);
+  const grade = s.journey ? worldLook(w.id,w.reality) : looks.local;
+  sun.color.setHex(grade.key);
+  ambient.color.setHex(grade.fill);
+  ambient.groundColor.setHex(grade.ground);
+  ambient.intensity = 0.60 + light*.85;
   station.update({inside:s.view==="inside",cabin:!!s.journey&&s.journey.choices.length<4&&!foot,scope:kit.active,foot,keys,dt,light,
     state:{alt,speed:status==='parked'?0:auto?Math.abs(velocity):moveSpeed,drive:s.profile.drive,hull:s.profile.hull,auto,reality:s.reality,parked:status==="parked",roll,elapsed:s.elapsed},
     worldCamera:cam,solar:sun.position});
   const mist = Math.exp(-(((alt - 600) / 100) ** 2));
-  const tint = new T.Color(0x8ec6e0)
-    .multiplyScalar(light)
-    .lerp(new T.Color(0xeaf4ff), mist * 0.9);
-  scene.background = space.clone().lerp(tint, atmosphere);
-  fog.color.copy(scene.background);
-  fog.density =
-    atmosphere * (0.00026 + 0.0024 * Math.exp(-alt / 185)) + 0.008 * mist;
+  const brightness = .57 + light*.43;
+  tint.setHex(grade.horizon).multiplyScalar(brightness);
+  scene.background?.isColor ? scene.background.copy(space).lerp(tint, atmosphere) :
+    (scene.background = space.clone().lerp(tint,atmosphere));
+  fog.color.copy(tint);
+  fog.density = world.expanded ? atmosphere*(.000040+grade.density*.62*Math.exp(-alt/240))+.0014*mist*grade.haze : atmosphere * (.00026 + grade.density * Math.exp(-alt/185)) + .0071 * mist * grade.haze;
+  horizon.update(cam.position,n,sun.position,t,grade,atmosphere * .99,brightness);
   scene.fog = alt < 2400 ? fog : null;
 }
 let last = performance.now();
@@ -2051,8 +2132,9 @@ function tick(now,frame) {
     if(frame&&!jumpHeld&&keys.has('Space')&&status==='foot'&&!swimming()&&bounce===0)velocity=5.7;
     const navigating = !!route || chart;
     const clip = route?.free ? 0.0005 : 0.08;
-    if (cam.near !== clip) {
-      cam.near = clip;
+    const far=world.expanded&&!navigating?world.R*2.1+alt+140000:130000;
+    if (cam.near !== clip || (Math.abs(cam.far-far)>Math.max(100,alt*.008) && Number.isFinite(far))) {
+      cam.near = clip;cam.far=far;
       cam.updateProjectionMatrix();
     }
     map.visible = navigating;
@@ -2063,7 +2145,8 @@ function tick(now,frame) {
         !navigating;
     if (navigating) {
       kit.hide();
-      scene.background = space;
+      horizon.dome.visible = false;
+      scene.background = space.clone();
       scene.fog = null;
       sky.visible = false;
       halo.visible = chart;
@@ -2158,7 +2241,7 @@ function tick(now,frame) {
         velocity = 0;
         auto = "";
       }
-      if(s.dawn?.step===13 && alt>=world.R*2.12){
+      if(s.dawn?.step===13 && alt>=ascentGoal()){
         s.dawn.step=14;look=-1.49;chime();note("A GHOST ABOVE",5000);
         const expeditionState=s;
         setTimeout(()=>{
@@ -2169,8 +2252,24 @@ function tick(now,frame) {
       }
       terrain.update(n, alt);
       camera(dt);
+      const aligned = beat()?.b.zone === "scope" && storySight();
+      if (aligned && !kit.storyChimed) threadwaterBell(.11);
+      kit.storyChimed = aligned;
       outpost.animate(s.elapsed, world.pos(n, alt));
       actors?.userData.animate?.(s.elapsed, world.pos(n, alt));
+      const skiff = actors?.userData.skiff;
+      if (skiff && skiffStory(beat()?.b) && !kit.active && !route && !chart) {
+        const d = Math.hypot(dist(n, skiff.center), alt);
+        if (d < 155) {
+          const cycle = Math.floor(s.elapsed / skiff.recipe.bellCycle);
+          if (lastBellState !== s || lastBellCycle !== cycle) {
+            lastBellState = s; lastBellCycle = cycle;
+            const side = V().crossVectors(f, n);
+            const to = skiff.center.clone().projectOnPlane(n).normalize();
+            threadwaterBell(.006 + .066 * (1 - d / 155) ** 2, to.dot(side));
+          }
+        }
+      }
     }
     if (!opening) {
       cam.updateMatrixWorld();
@@ -2185,7 +2284,9 @@ function tick(now,frame) {
           goal.b.title +
           " · " +
           goal.b.site +
-          (p ? " · " + meters(dist(n, p)) : "") +
+          (p ? " · " + meters(dist(n, p)) + (pinnedCourse() ?
+            " · Route: " + (destination()?.name ?? "Parked ship") + " · " + bearingTo(course()) :
+            " · " + bearingTo(p)) : "") +
           " · J / Story";
         if (s.id === 2713)
           $("title").textContent = "Lark · " + siteNames[s.reality];

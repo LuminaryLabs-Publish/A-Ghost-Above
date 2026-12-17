@@ -3,28 +3,10 @@ import {produce,walker} from './world.js'
 import {buildModel} from './home.js'
 import {city} from './city.js'
 import {batch} from './batch.js'
+import {hillTram} from './industrial.js'
 
 const clamp=T.MathUtils.clamp
 const tram={x:-19.7,z:19.1}
-function car(scene){
- const group=new T.Group()
- group.position.set(tram.x,1.31,tram.z)
- function box(x,y,z,w,h,d,color){
-  const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color}))
-  m.position.set(x,y,z);group.add(m)
- }
- for(const x of [-.57,.57])box(x,.015,0,.06,.03,18,0x42372c)
- box(0,.21,0,1.55,.4,4,0x292727)
- box(0,.72,0,1.66,.92,4.1,0x932f1b)
- box(0,1.17,0,1.69,.085,4.14,0xc79542)
- box(0,1.78,0,1.54,1.19,3.99,0xffd184)
- for(let i=-2;i<=2;i++)box(0,1.78,i,1.63,1.22,.072,0x3b2822)
- for(let x of [-.74,0,.74])box(x,1.78,0,.077,1.22,4.06,0x3b2822)
- box(0,2.46,0,1.96,.2,4.43,0x20363a)
- box(0,2.64,0,1.41,.16,3.53,0x76542e)
- for(let x of [-.52,.52])box(x,.85,2.08,.23,.23,.07,0xffe19e)
- scene.add(group)
-}
 
 export async function neighborhood(renderer,seed){
  const {outputs:{world:w}}=await produce(seed)
@@ -33,7 +15,7 @@ export async function neighborhood(renderer,seed){
  const door=room.getObjectByName('frontDoor'),book=room.getObjectByName('journal'),fruit=room.getObjectByName('orange')
  const o=w.origin
  batch(T,room,door);room.position.set(o.x,1.31,o.z);scene.add(room)
- car(scene)
+ hillTram(scene,tram.x,1.31,tram.z)
  const daylight=scene.children.find(a=>a.isDirectionalLight)
  daylight.position.set(o.x-.6,6,o.z-4)
  daylight.target.position.set(o.x,2,o.z);scene.add(daylight.target)

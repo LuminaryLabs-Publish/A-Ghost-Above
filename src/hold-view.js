@@ -1,3 +1,4 @@
+import { finish } from './visual-language.js';
 import * as T from 'three';
 import {generateFixture} from '../../NexusFactory-Kits/src/kestrel/fixtures.js';
 import {buildModel} from '../../NexusFactory-Kits/src/kestrel/view.js';
@@ -13,7 +14,7 @@ export function holdView(seed) {
     const key=color+(lit?'lit':'');
     if(!materials.has(key))materials.set(key,lit?new T.MeshBasicMaterial({color}):
       new T.MeshStandardMaterial({color,roughness:.65,metalness:.22}));
-    const mesh=new T.Mesh(geometry,materials.get(key));mesh.position.set(x,y,z);where.add(mesh);
+    const mesh=new T.Mesh(geometry,materials.get(key));if(!lit)finish(mesh,color===copper?'brass':color===steel?'iron':'ceramic');mesh.position.set(x,y,z);where.add(mesh);
     return mesh;
   }
   const box=(x,y,z,w,h,d,color,lit=false)=>make(shell,new T.BoxGeometry(w,h,d),color,x,y,z,lit);
@@ -108,6 +109,11 @@ export function holdView(seed) {
   viewport.rotation.y=-Math.PI/2;
   const rim=make(shell,new T.TorusGeometry(.33,.024,12,50),ivory,1.24,1.685,5.225);rim.rotation.y=-Math.PI/2;
   make(shell,new T.SphereGeometry(.211,48,24),0x328ba6,1.25,1.62,5.246);
+  // Copper support collars follow each run and repeat the Meridian optical family's bands.
+  for(const z of [1.7,3.16,4.62,6.08]){
+    box(-1.05,2.08,z,.31,.075,.071,black);
+    box(-1.05,2.13,z,.31,.025,.020,copper);
+  }
   for(let j=0;j<9;j++){
     const pipe=box(-1.18+j*.033,2.07,3.2,.022,.024,6.4,j%3?black:copper);
     pipe.position.y+=j*.032;
